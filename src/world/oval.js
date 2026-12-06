@@ -2,7 +2,8 @@
 //
 // A stadium shape: two 311.5 m straights joined by 60 m-radius bends (centreline length
 // 2 x 311.5 + 2 x pi x 60 = 1000 m), 16 m wide, the bends banked at 10 degrees and the straights
-// flat. A concrete wall with a catch fence runs round the outside, a tyre wall round the infield.
+// flat, with a smooth hump halfway down the back straight. A concrete wall with a catch fence runs round
+// the outside, a tyre wall round the infield.
 import { smoothstep } from '../physics/math.js';
 import { SURF } from './Surfaces.js';
 import { fbm } from './noise.js';
@@ -13,6 +14,17 @@ export const STRAIGHT = (LENGTH - 2 * Math.PI * R) / 2;  // 311.5 m
 const H = STRAIGHT / 2;                                // the bends' centres sit at z = +-H
 const WIDTH = 16, BANK = 10;
 const OUTER_WALL = 2.5, INNER_WALL = 3.0;             // metres beyond the track edge
+// a smooth hump halfway down the back straight (centred on x = R, z = 0): a cos^2 profile, so there is no lip,
+// just a crest sharp enough that the buggy goes light from ~90 km/h and properly airborne flat out
+export const HUMP = { z: 0, length: 24, height: 0.9 };
+/** extra ground height from the hump at (x, z), faded out a little beyond the walls */
+export function humpAt(x, z) {
+  const u = (z - HUMP.z) / HUMP.length;
+  if (Math.abs(u) >= 0.5 || x < R - 30 || x > R + 30) return 0;
+  const lat = Math.abs(x - R), edge = WIDTH / 2 + OUTER_WALL + 2;
+  const side = lat < edge ? 1 : Math.max(0, 1 - (lat - edge) / 10);
+  return HUMP.height * Math.cos(Math.PI * u) ** 2 * side * side * (3 - 2 * side);
+}
 
 /** centreline point at lap distance s (0 = start/finish line, mid main straight at x = -R heading +z) */
 export function centre(s) {
@@ -51,6 +63,7 @@ export default {
   terrain(x, z) { return fbm(x * 0.01, z * 0.01, 3) * 1.6 + fbm(x * 0.06 + 5, z * 0.06, 2) * 0.15; },
   paint() { return SURF.Grass; },
   adjust(x, z, A, world, info) {
+    A.h += humpAt(x, z);
     if (info.idx < 0) return;
     const s = world.track[info.idx], hw = s.w / 2;
     // the clay runs right up to the outer wall, and a metre or two into the infield

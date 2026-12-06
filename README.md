@@ -4,7 +4,7 @@ The Rascal XR off-road buggy on **Red Clay Oval**, a 1 km dirt oval. Plain Three
 
 ```bash
 npm start          # http://localhost:8105
-npm test           # headless: a pursuit driver laps the oval (~35.5 s laps)
+npm test           # headless: a pursuit driver laps the oval (~36.8 s laps; reports the hump airtime)
 ```
 
 ## Controls
@@ -36,6 +36,7 @@ lights, trees), `src/ui/Hud.js`, `src/ui/DevPanel.js`, `src/main.js`.
 ## The track
 
 A stadium oval run anticlockwise: two 311.5 m straights and two 60 m-radius bends, 1000 m on the centreline, 16 m wide.
-The bends are banked at 10°, the straights flat. The whole racing surface is `Dirt` (friction 0.68, the Rascal's knobbly
+The bends are banked at 10°, the straights flat apart from a smooth 0.9 m hump (24 m long, cos² profile, no lip) halfway
+down the back straight: the buggy goes light from about 90 km/h and flies roughly a second flat out. The whole racing surface is `Dirt` (friction 0.68, the Rascal's knobbly
 tyres get ×1.4 on it). A concrete wall with a catch fence runs round the outside, a tyre wall round the infield. Laps are
 timed from the start/finish gantry; leaving the track by more than 45 m invalidates the lap.

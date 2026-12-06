@@ -10,7 +10,7 @@ const DT = 1 / 600, world = new World(), car = new Vehicle(structuredClone(PRESE
 const sp = world.spawnPoints()['Start line'];
 car.reset(new Vec3(sp.x, world.heightAt(sp.x, sp.z) + car.config.body.cgHeight + 0.25, sp.z), sp.yaw);
 const T = world.track, M = T.length;
-let idx = 0, maxOff = 0, t = 0, laps = 0, top = 0;
+let idx = 0, maxOff = 0, t = 0, laps = 0, top = 0, air = 0, airMax = 0, humpKmh = 0, landG = 0;
 while (t < 200 && laps < 3) {
   const p = car.body.position;
   const info = world.trackInfo(p.x, p.z); if (info.index >= 0) idx = info.index;
@@ -20,8 +20,12 @@ while (t < 200 && laps < 3) {
   const corner = Math.abs(T[(idx + 30) % M].curv) > 0.008, target = corner ? 27 : 45;
   car.setInput({ steer: Math.max(-1, Math.min(1, yawErr * 2.2)), throttle: v < target ? 1 : 0, brake: v > target + 3 ? 0.6 : 0, handbrake: 0, clutch: 0 });
   car.step(DT); t += DT;
+  if (car.wheels.every((w) => !w.contact)) { air += DT; airMax = Math.max(airMax, air); } else air = 0;
+  if (p.x > 40 && Math.abs(p.z) < 1) humpKmh = v * 3.6;
+  if (p.x > 40 && p.z < 0 && p.z > -40) landG = Math.max(landG, car.telemetry.impact || 0);
   maxOff = Math.max(maxOff, Math.abs(info.lat)); top = Math.max(top, v);
   if (lap.update(DT, p.x, p.z) === 'lap') { laps++; console.log(`lap ${laps}: ${LapTimer.fmt(lap.last.time)} ${lap.last.valid ? '' : '(invalid)'}`); }
 }
+console.log(`hump: ${humpKmh.toFixed(0)} km/h at the crest, longest airtime ${airMax.toFixed(2)} s, landing impact ${landG.toFixed(1)}`);
 console.log(`top ${(top * 3.6).toFixed(0)} km/h · max lateral offset ${maxOff.toFixed(1)} m · y ${car.body.position.y.toFixed(2)}`);
 if (laps < 2) { console.error('FAIL: did not complete laps'); process.exit(1); }
