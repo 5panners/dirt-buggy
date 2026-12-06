@@ -78,15 +78,17 @@ export class Hud {
   }
 
   /**
-   * Drift length meter: metres travelled while the buggy is sideways (body slip angle over 12 degrees, above 20 km/h,
-   * rear wheels on the ground). Short gaps (under 0.6 s: a flick from one lock to the other, a hop over a rut) keep
+   * Drift length meter: metres travelled while the buggy is sideways through a bend (body slip angle over 12 degrees,
+   * above 20 km/h, rear wheels on the ground; slides on the straights don't count). Short gaps (under 0.6 s: a flick from one lock to the other, a hop over a rut) keep
    * the drift going; spinning past 100 degrees or hitting the wall loses it.
    */
   _driftMeter(dt, v) {
     const d = this.drift, e = this.el;
     const ang = Math.abs(v.telemetry.slipAngle) * 180 / Math.PI, kmh = v.speed * 3.6;
     const rearsDown = v.wheels[2].contact || v.wheels[3].contact;
-    const sliding = ang > 12 && ang < 100 && kmh > 20 && rearsDown;
+    // only in the bends: the track at the buggy must be curving (radius under ~170 m; the oval's bends are 60 m)
+    const ti = v.world.trackInfo(v.body.position.x, v.body.position.z), cornering = ti.index >= 0 && Math.abs(v.world.track[ti.index].curv) > 0.006;
+    const sliding = ang > 12 && ang < 100 && kmh > 20 && rearsDown && cornering;
     const lose = (why) => { if (d.len > 5) this.toast(`${why}: drift lost`, 1400); d.active = false; d.len = 0; d.idle = 0; };
     if (d.active && ang > 100) lose('Spun out');
     else if (d.active && v.wallContact && v.telemetry.impact > 0.8) lose('Wall');
