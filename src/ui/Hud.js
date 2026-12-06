@@ -33,7 +33,7 @@ export class Hud {
         <p><b>W / ↑</b> throttle · <b>S / ↓</b> brake / reverse · <b>A D / ← →</b> steer · <b>Space</b> handbrake</p>
         <p><b>C</b> camera · <b>B</b> look back · <b>R</b> reset onto the track · <b>F</b> next spawn point</p>
         <p><b>G</b> auto / manual gearbox · <b>E / Q</b> shift up / down · <b>U</b> km/h / mph · <b>M</b> sound · <b>H</b> this help</p>
-        <p><b>O</b> race 14 bots / end the race · <b>K</b> bot skill · <b>L</b> race length</p>
+        <p><b>Esc</b> race panel: bots (up to 10), difficulty, laps · <b>O</b> start / end a race · <b>K</b> bot skill · <b>L</b> laps</p>
         <p><b>Tab</b> developer tab: live physics sliders, telemetry, export / import</p>
         <p class="dim">A gamepad works too. Flick it in, catch the slide on the throttle.</p>
       </div>`;
@@ -120,7 +120,7 @@ export class Hud {
   /** race panel under the lap times and the running order down the right (null hides both) */
   setRace(race) {
     const e = this.el, on = !!race;
-    e.hRace.classList.toggle('on', on); e.hTower.classList.toggle('on', on);
+    e.hRace.classList.toggle('on', on); e.hTower.classList.toggle('on', on && !race.solo);
     if (!on) return;
     const a = race.hudHtml(), b = race.towerHtml();
     if (e.hRace._h !== a) e.hRace.innerHTML = e.hRace._h = a;

@@ -14,6 +14,7 @@ import { InputManager } from './input/InputManager.js';
 import { VehicleAudio } from './audio/VehicleAudio.js';
 import { Hud } from './ui/Hud.js';
 import { DevPanel } from './ui/DevPanel.js';
+import { RacePanel, MAX_BOTS } from './ui/RacePanel.js';
 import { Race } from './game/Race.js';
 import { StartLights } from './game/RaceStart.js';
 import { BOT_SKILLS } from './game/BotDriver.js';
@@ -76,6 +77,7 @@ class App {
     this.audio = new VehicleAudio();
     this.hud = new Hud(document.getElementById('hud'));
     this.dev = new DevPanel(document.getElementById('dev'), this);
+    this.racePanel = new RacePanel(document.getElementById('racePanel'), this);
     this.spawnNames = Object.keys(this.world.spawnPoints());
     this.spawnIndex = 0;
     this.spawn(this.spawnNames[0], true);
@@ -88,7 +90,7 @@ class App {
       if (this.started) return;
       this.started = true; this.audio.start();
       document.getElementById('loading').remove();
-      this.hud.toast(this.dev.tweaked ? 'Developer tweaks loaded (Tab to see them)' : 'O: race 14 bots · H for controls', 3500);
+      this.hud.toast(this.dev.tweaked ? 'Developer tweaks loaded (Tab to see them)' : 'Esc: set up a race · H for controls', 3500);
     };
     addEventListener('pointerdown', this._start); addEventListener('keydown', this._start);
     this.acc = 0; this.last = performance.now();
@@ -121,15 +123,15 @@ class App {
   }
 
   // ------------------------------------------------------------------ races
-  get raceSettings() { let s = {}; try { s = JSON.parse(localStorage.getItem('dirtBuggy.race') || '{}'); } catch { /* ignore */ } return { skill: 2, laps: 5, ...s }; }
+  get raceSettings() { let s = {}; try { s = JSON.parse(localStorage.getItem('dirtBuggy.race') || '{}'); } catch { /* ignore */ } s = { bots: 10, skill: 2, laps: 5, ...s }; s.bots = Math.max(0, Math.min(MAX_BOTS, s.bots)); return s; }
   set raceSettings(s) { try { localStorage.setItem('dirtBuggy.race', JSON.stringify(s)); } catch { /* ignore */ } }
 
-  /** O: 14 bots in Rascals with your setup, you at the back of the grid, the lights, then laps to the flag */
+  /** a race as set in the race panel (Esc; O starts one straight away): bots in Rascals with your setup, you at the back of the grid, the lights, then laps to the flag */
   startRace() {
     this.endRace(true);
-    const { skill, laps } = this.raceSettings;
+    const { bots, skill, laps } = this.raceSettings;
     this.race = new Race(this.world, this.vehicle, {
-      skill, laps,
+      bots, skill, laps,
       makeView: (vehicle, color) => { const view = new CarView(this.scene); view.tint = color; view.build(vehicle); return view; },
     });
     this.race.player.lap = this.lap;
@@ -141,7 +143,8 @@ class App {
     this.placeCar(slot.x, slot.z, slot.yaw);
     this.lights.begin();
     this.hud.hideResults();
-    this.hud.toast(`${this.race.laps}-lap race · 14 bots (${this.race.skill.name}) · you start P${this.race.myGrid + 1}`, 2600);
+    const nb = this.race.bots.length;
+    this.hud.toast(nb ? `${this.race.laps}-lap race · ${nb} bot${nb > 1 ? 's' : ''} (${this.race.skill.name}) · you start P${this.race.myGrid + 1}` : `${this.race.laps}-lap time trial`, 2600);
   }
 
   endRace(silent = false) {
@@ -164,7 +167,7 @@ class App {
         this.hud.toast(`Bot skill: ${BOT_SKILLS[i].name}`);
       }
       else if (e.code === 'KeyL') {
-        const rs = this.raceSettings, opts = [3, 5, 10, 20], laps = opts[(opts.indexOf(rs.laps) + 1) % opts.length];
+        const rs = this.raceSettings, opts = [1, 2, 3, 5, 8, 10, 15, 20], laps = opts[(opts.indexOf(rs.laps) + 1) % opts.length];
         this.raceSettings = { ...rs, laps }; this.hud.toast(`Race length: ${laps} laps${this.race ? ' (from the next race)' : ''}`);
       }
       else if (e.code === 'KeyF') { this.endRace(true); this.spawnIndex = (this.spawnIndex + 1) % this.spawnNames.length; this.spawn(this.spawnNames[this.spawnIndex]); }
@@ -181,11 +184,12 @@ class App {
     inp.update(dt);
     // any controller button starts (A is the handbrake, an analog control, so it never shows up in inp.pressed)
     if (!this.started && (Object.values(inp.pressed).some(Boolean) || inp.gamepads().some((g) => g.buttons.some((b) => b.pressed)))) this._start();
-    const paused = !this.started;
+    if (this.started && inp.pressed.menu) { this.hud.hideResults(); this.racePanel.toggle(); }   // Esc / Start: the race panel
+    else this.racePanel.update(dt, inp);
+    const paused = !this.started || this.racePanel.isOpen;
     this.audio.setPaused(paused);
     if (!paused) {
       if (inp.pressed.camera) { this.rig.next(); this.hud.toast(`Camera: ${this.rig.modeName}`, 1000); }
-      if (inp.pressed.menu) { if (this.hud.resultsOpen) this.hud.hideResults(); else this.hud.toggleHelp(); }
       if (inp.pressed.reset) this.resetToTrack();
       if (inp.pressed.shiftUp || inp.pressed.shiftDown) {
         if (v.assists.autoGearbox) { v.assists.autoGearbox = false; this.hud.toast('Manual gearbox (G toggles)'); }

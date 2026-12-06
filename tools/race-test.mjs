@@ -1,4 +1,4 @@
-// Headless race: 14 bots plus a bot in your car, 3 laps of the oval. Reports pace, resets, contact and step cost.
+// Headless race: 10 bots plus a bot in your car, 3 laps of the oval. Reports pace, resets, contact and step cost.
 //   node tools/race-test.mjs [skill 0-3]
 import { World } from '../src/world/World.js';
 import { Vehicle } from '../src/physics/Vehicle.js';

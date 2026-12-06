@@ -15,9 +15,10 @@ const hex = (c) => '#' + c.toString(16).padStart(6, '0');
  * Rendering is injected (makeView) so the same class runs in the headless test.
  */
 export class Race {
-  constructor(world, player, { bots = 14, skill = 2, laps = 5, slot = null, makeView = null } = {}) {
+  constructor(world, player, { bots = 10, skill = 2, laps = 5, slot = null, makeView = null } = {}) {
     this.world = world; this.player = { name: 'You', color: '#ffc20e', isPlayer: true, vehicle: player, lap: new LapTimer(world) };
     this.settings = { bots, skill, laps };
+    this.solo = bots === 0;                                  // no bots: a timed run over the laps
     this.laps = laps; this.M = world.track.length;
     const n = Math.min(bots, BOTS.length) + 1;
     this.myGrid = Math.max(0, Math.min(n - 1, (slot ?? n) - 1));       // default: you start at the back
@@ -32,6 +33,8 @@ export class Race {
       const driver = new BotDriver(world, vehicle, BOT_SKILLS[skill], { calibrated: false, paceBias: 0.97 + 0.05 * Math.random() });
       this.bots.push({ name, color: hex(color), vehicle, driver, lap: new LapTimer(world), grid: g, goAt: Infinity, view: makeView?.(vehicle, color) });
     }
+    // progress is measured along the track with a bot's tracker; with no bots, a spare one that never drives
+    this.ref = this.bots[0]?.driver ?? new BotDriver(world, new Vehicle(structuredClone(player.config), world), BOT_SKILLS[skill], { calibrated: false, learn: false });
   }
 
   get skill() { return BOT_SKILLS[this.settings.skill]; }
@@ -85,8 +88,7 @@ export class Race {
 
   /** per frame: lap timers, distance covered, finishes. Returns events. */
   update(dt) {
-    const ev = [], d = this.bots[0]?.driver, M = this.M;
-    if (!d) return ev;
+    const ev = [], d = this.ref, M = this.M;
     for (const c of this.cars) {
       const p = c.vehicle.body.position;
       if (c.isPlayer) c.bestLap = c.lap.best;                  // your lap timer is run by the app
@@ -120,6 +122,7 @@ export class Race {
     let rel = '';
     if (me > 0) rel = `+${this.gap(st[me - 1], this.player).toFixed(1)} s to <i style="color:${st[me - 1].color}">${st[me - 1].name}</i>`;
     else if (n > 1) rel = `${this.gap(this.player, st[1]).toFixed(1)} s ahead of <i style="color:${st[1].color}">${st[1].name}</i>`;
+    if (this.solo) return `<div class="pos"><b>Lap ${this.lapOf(this.player)}</b>/${this.laps}</div><div class="rlap">Time trial · ${this.startTime !== null ? (this.clock - this.startTime).toFixed(1) : '0.0'} s</div>`;
     return `<div class="pos"><b>P${me + 1}</b>/${n}</div><div class="rlap">Lap ${this.lapOf(this.player)}/${this.laps} · ${this.skill.name}</div><div class="rel">${rel}</div>`;
   }
 
@@ -135,7 +138,8 @@ export class Race {
       return `<tr class="${c.isPlayer ? 'me' : ''}"><td>P${i + 1}</td><td><i style="background:${c.color}"></i>${c.name}</td><td>${time}</td><td>${f(c.bestLap)}</td></tr>`;
     }).join('');
     const me = st.indexOf(this.player) + 1;
-    return `<h2>${me === 1 ? 'Winner!' : `Finished P${me}`}</h2><table><tr><th></th><th>Driver</th><th>Time</th><th>Best lap</th></tr>${rows}</table><p class="dim">O: race again · Esc / H: close</p>`;
+    if (this.solo) return `<h2>Finished</h2><table><tr><th>Time</th><th>Best lap</th></tr><tr class="me"><td>${f(this.player.finishTime)}</td><td>${f(this.player.bestLap)}</td></tr></table><p class="dim">O: race again · Esc: race panel</p>`;
+    return `<h2>${me === 1 ? 'Winner!' : `Finished P${me}`}</h2><table><tr><th></th><th>Driver</th><th>Time</th><th>Best lap</th></tr>${rows}</table><p class="dim">O: race again · Esc: race panel</p>`;
   }
 
   dispose() { for (const b of this.bots) b.view?.dispose?.(); this.bots = []; this._all = null; }

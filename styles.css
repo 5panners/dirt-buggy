@@ -114,3 +114,18 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1a120c; col
 .results td i { display: inline-block; width: 4px; height: 13px; margin-right: 8px; vertical-align: -1px; }
 .results tr.me { color: #ffc20e; font-weight: 800; }
 .results .dim { opacity: 0.6; margin: 10px 0 0; }
+
+/* race panel (Esc) */
+#racePanel { position: fixed; inset: 0; z-index: 30; display: none; align-items: center; justify-content: center; background: rgba(10, 6, 4, 0.45); }
+#racePanel.open { display: flex; }
+.rp { width: 440px; max-width: calc(100vw - 24px); padding: 18px 22px; background: rgba(18, 12, 8, 0.95); border-radius: 8px; border-top: 4px solid #c1272d; }
+.rp h2 { margin: 0 0 4px; font-size: 40px; font-style: italic; color: #ffc20e; }
+.rp .hint { margin: 0 0 12px; font-size: 16px; opacity: 0.7; }
+.rp-row { display: grid; grid-template-columns: 1fr 34px 170px 34px; align-items: center; gap: 6px; padding: 6px 10px; margin: 4px 0; border-radius: 4px; font-size: 22px; cursor: pointer; }
+.rp-row b { text-align: center; font-size: 24px; }
+.rp-row.sel { background: rgba(255, 194, 14, 0.18); outline: 2px solid #ffc20e; }
+.rp .arr { background: rgba(255, 255, 255, 0.1); color: #fff; border: 0; border-radius: 4px; height: 30px; cursor: pointer; font-size: 14px; }
+.rp-btn { display: block; width: 100%; margin: 8px 0 0; padding: 10px; font: 700 24px 'Barlow Condensed', system-ui, sans-serif; color: #fff; background: rgba(255, 255, 255, 0.08); border: 0; border-radius: 4px; cursor: pointer; }
+.rp-btn.start { background: #c1272d; }
+.rp-btn.sel { outline: 2px solid #ffc20e; }
+.rp .keys { margin: 12px 0 0; font-size: 14px; opacity: 0.55; text-align: center; }
