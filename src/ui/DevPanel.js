@@ -78,7 +78,7 @@ const SECTIONS = [
     ['Brake torque (Nm)', 'brakes.maxTorque', 500, 6000, 50],
     ['Brake bias (front)', 'brakes.bias', 0.3, 0.85, 0.01],
     ['Handbrake (Nm)', 'brakes.handbrakeTorque', 0, 4000, 50],
-    ['Max steer (°)', 'steering.maxAngle', 15, 60, 1],
+    ['Max steer (°)', 'steering.maxAngle', 15, 75, 1],
     ['Steer speed', 'steering.steerSpeed', 1, 15, 0.25],
     ['Speed sensitivity', 'steering.speedSensitivity', 0, 1, 0.05],
     ['Countersteer assist', 'steering.countersteerAssist', 0, 1, 0.05],
