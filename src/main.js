@@ -14,6 +14,7 @@ import { InputManager } from './input/InputManager.js';
 import { VehicleAudio } from './audio/VehicleAudio.js';
 import { Hud } from './ui/Hud.js';
 import { DevPanel } from './ui/DevPanel.js';
+import { Graphics } from './render/Graphics.js';
 import { RacePanel, MAX_BOTS } from './ui/RacePanel.js';
 import { Race } from './game/Race.js';
 import { StartLights } from './game/RaceStart.js';
@@ -47,12 +48,11 @@ class App {
     this.world = new World();
     const sky = this.world.map.sky;
     scene.fog = new THREE.Fog(sky.fog, sky.fogNear, sky.fogFar);
-    scene.add(new THREE.HemisphereLight(0xe3f0ff, 0x5a4a30, 1.0));
+    this.hemi = new THREE.HemisphereLight(0xe3f0ff, 0x5a4a30, 1.0); scene.add(this.hemi);
     const sun = this.sun = new THREE.DirectionalLight(0xfff1dc, 2.4);
     sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048);
     Object.assign(sun.shadow.camera, { left: -40, right: 40, top: 40, bottom: -40, near: 1, far: 300 });
     sun.shadow.bias = -0.0004; sun.shadow.normalBias = 0.03;
-    this.sunDir = new THREE.Vector3(-0.45, 0.75, 0.35).normalize();
     scene.add(sun, sun.target);
     this.trackView = new TrackView(this.world, scene);
 
@@ -79,6 +79,7 @@ class App {
     this.audio = new VehicleAudio();
     this.hud = new Hud(document.getElementById('hud'));
     this.dev = new DevPanel(document.getElementById('dev'), this);
+    this.gfx = new Graphics(this);                       // time of day, sun and moon, shadows, resolution (Esc > Graphics)
     this.racePanel = new RacePanel(document.getElementById('racePanel'), this);
     this.spawnNames = Object.keys(this.world.spawnPoints());
     this.spawnIndex = 0;
@@ -208,7 +209,7 @@ class App {
     if (this.started && inp.pressed.menu) { this.hud.hideResults(); this.racePanel.toggle(); }   // Esc / Start: the race panel
     else this.racePanel.update(dt, inp);
     const paused = !this.started || this.racePanel.isOpen;
-    if (!paused) this._adaptResolution(dt);
+    if (!paused && this.autoRes) this._adaptResolution(dt);
     this.audio.setPaused(paused);
     if (!paused) {
       if (inp.pressed.camera) { this.rig.next(); this.hud.toast(`Camera: ${this.rig.modeName}`, 1000); }
@@ -264,8 +265,7 @@ class App {
     }
     if (wc) this.audio.scrape = Math.max(this.audio.scrape || 0, wc.scrape);
     this.rig.update(dt, v, inp.buttons.lookBack);
-    const p = v.body.position, sd = this.sunDir;
-    this.sun.position.set(p.x + sd.x * 120, p.y + sd.y * 120, p.z + sd.z * 120); this.sun.target.position.set(p.x, p.y, p.z);
+    this.gfx.update(paused ? 0 : dt, v);
     this.trackView.sky.position.copy(this.camera.position);
     this.hud.update(dt, v, this.lap);
     this.dev.update(dt);

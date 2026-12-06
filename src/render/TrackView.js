@@ -234,7 +234,7 @@ export class TrackView {
   _lightsAndTrees() {
     const w = this.world, M = w.track.length;
     const steel = new THREE.MeshStandardMaterial({ color: 0x8a8f96, metalness: 0.6, roughness: 0.45 });
-    const lamp = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff3cc, emissiveIntensity: 0.6 });
+    const lamp = this.lampMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff3cc, emissiveIntensity: 0.6 });
     for (let k = 0; k < 8; k++) {
       const s = w.track[Math.round((k + 0.5) * M / 8) % M], off = s.w / 2 + w.map.outerWall + 10;
       const x = s.x + s.rx * off, z = s.z + s.rz * off, y = w.heightAt(x, z);

@@ -20,6 +20,11 @@ A **jump** shows its length (take-off to landing, flights over 0.2 s above 30 km
 when it beats your saved best.
 **Esc** (or a controller's Start) opens the **Race panel**: choose 0-10 bots, their difficulty and the number of laps,
 then Start race (0 bots is a timed run). Mouse, arrows + Enter, or d-pad + A; the game pauses while it's open.
+Its **Graphics** tab (Q / E or LB / RB to switch tabs) sets the **time of day** (fixed, or a running clock at an hour a
+minute) with a sun that crosses the sky, sunset glow, a moon with markings and stars at night, and the floodlights and
+headlights coming on after dark; plus the **sun** and **moon brightness** at their highest, the **shadow distance** (15-150 m
+round the car) and the **resolution scale** (Auto lowers it when the frame rate drops, or fix it at 50-100%). Saved in the
+browser (`dirtBuggy.gfx`); `src/render/Graphics.js`.
 **O** starts a race straight away with those settings, against up to **10 bots** (the Vehicle Sim's AI driver, `src/game/BotDriver.js`), all in Rascals with your
 exact setup (developer-tab changes are copied to them live). You start at the back of the grid; five red lights, then go.
 Position, lap and gap show under the lap times, the running order down the right, results at the flag. **O** again ends
