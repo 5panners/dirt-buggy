@@ -2,7 +2,6 @@ import * as THREE from 'three';
 import { World } from './world/World.js';
 import { Vehicle } from './physics/Vehicle.js';
 import { Vec3 } from './physics/math.js';
-import { PRESETS } from './vehicles/presets.js';
 import { LapTimer } from './game/LapTimer.js';
 import { TrackView } from './render/TrackView.js';
 import { CarView } from './render/CarView.js';
@@ -14,6 +13,7 @@ import { CameraRig } from './render/CameraRig.js';
 import { InputManager } from './input/InputManager.js';
 import { VehicleAudio } from './audio/VehicleAudio.js';
 import { Hud } from './ui/Hud.js';
+import { DevPanel } from './ui/DevPanel.js';
 
 const PHYSICS_HZ = 600;          // fixed physics rate, as in the Vehicle Sim: stiff tyres and suspension stay stable
 const DT = 1 / PHYSICS_HZ;
@@ -51,7 +51,7 @@ class App {
     this.trackView = new TrackView(this.world, scene);
 
     // ---- the buggy
-    this.vehicle = new Vehicle(structuredClone(PRESETS[0]), this.world);
+    this.vehicle = new Vehicle(DevPanel.savedConfig(), this.world);   // the Rascal, with any tweaks saved from the developer tab
     this.carView = new CarView(scene);
     this.carView.build(this.vehicle);
     this.effects = new Effects(scene);
@@ -70,6 +70,7 @@ class App {
     this.vehicle.steerSensitivity = g.steerSensitivity;
     this.audio = new VehicleAudio();
     this.hud = new Hud(document.getElementById('hud'));
+    this.dev = new DevPanel(document.getElementById('dev'), this);
     this.spawnNames = Object.keys(this.world.spawnPoints());
     this.spawnIndex = 0;
     this.spawn(this.spawnNames[0], true);
@@ -82,7 +83,7 @@ class App {
       if (this.started) return;
       this.started = true; this.audio.start();
       document.getElementById('loading').remove();
-      this.hud.toast('Cross the line to start the clock · H for controls', 3500);
+      this.hud.toast(this.dev.tweaked ? 'Developer tweaks loaded (Tab to see them)' : 'Cross the line to start the clock · H for controls', 3500);
     };
     addEventListener('pointerdown', this._start); addEventListener('keydown', this._start);
     this.acc = 0; this.last = performance.now();
@@ -115,6 +116,8 @@ class App {
 
   _keys() {
     addEventListener('keydown', (e) => {
+      if (e.code === 'Tab') { e.preventDefault(); this.dev.toggle(); return; }
+      if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
       if (e.code === 'KeyF') { this.spawnIndex = (this.spawnIndex + 1) % this.spawnNames.length; this.spawn(this.spawnNames[this.spawnIndex]); }
       else if (e.code === 'KeyU') this.hud.toast(`Speed in ${this.hud.toggleUnits()}`, 900);
       else if (e.code === 'KeyM') this.hud.toast(this.audio.toggleMute() ? 'Sound off' : 'Sound on');
@@ -168,6 +171,7 @@ class App {
     this.sun.position.set(p.x + sd.x * 120, p.y + sd.y * 120, p.z + sd.z * 120); this.sun.target.position.set(p.x, p.y, p.z);
     this.trackView.sky.position.copy(this.camera.position);
     this.hud.update(dt, v, this.lap);
+    this.dev.update(dt);
     if (!paused) {
       this.audio.update(v, false);
       const t = v.telemetry;

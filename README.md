@@ -11,6 +11,9 @@ npm test           # headless: a pursuit driver laps the oval (~35.5 s laps)
 
 W / ↑ throttle · S / ↓ brake and reverse · A D / ← → steer · Space handbrake · C camera · B look back ·
 R reset onto the track · F next spawn point · G auto/manual gearbox · E / Q shift · U km/h / mph · M sound · H help.
+**Tab** opens the developer tab: live sliders for the buggy's chassis, suspension, tyres, engine, diff, brakes, steering
+and aero, plus the track's dirt and grass surfaces; a telemetry readout (per-wheel surface, load, slip, suspension);
+export/import of the config as JSON. Tweaks are saved in the browser (`dirtBuggy.dev.*` in localStorage) until **Reset all**.
 Gamepads work too (same default mapping as the Vehicle Sim).
 
 ## Where it comes from
@@ -26,7 +29,7 @@ The physics and the buggy are copied from the Vehicle Sim (`../Vehicle Sim`), no
 | `src/input/InputManager.js`, `src/audio/VehicleAudio.js`, `src/game/LapTimer.js` | unchanged apart from storage keys (`dirtBuggy.*`) |
 
 New for Dirt Buggy: `src/world/oval.js` (the track), `src/render/TrackView.js` (ground, walls, fence, gantry, grandstand,
-lights, trees), `src/ui/Hud.js`, `src/main.js`.
+lights, trees), `src/ui/Hud.js`, `src/ui/DevPanel.js`, `src/main.js`.
 
 ## The track
 
