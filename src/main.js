@@ -97,6 +97,7 @@ class App {
     for (const dx of [-2, 0, 2]) for (const dz of [-2.5, 0, 2.5]) h = Math.max(h, this.world.heightAt(x + dx, z + dz));
     this.vehicle.reset(new Vec3(x, h + this.vehicle.config.body.cgHeight + 0.25, z), yaw);
     this.lap.reset();
+    this.hud?.cancelDrift();
     this.effects.last = [null, null, null, null];
     this.rig.snap = true;
   }
