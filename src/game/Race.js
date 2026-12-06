@@ -8,6 +8,7 @@ export const BOTS = [
   ['Blaze', 0x1e88e5], ['Moss', 0x43a047], ['Rusty', 0xfb8c00], ['Violet', 0x8e24aa], ['Sunny', 0xfdd835], ['Splash', 0x00acc1], ['Rosa', 0xe91e63],
   ['Coal', 0x37474f], ['Snowy', 0xeceff1], ['Lime', 0xc0ca33], ['Cocoa', 0x795548], ['Navy', 0x283593], ['Coral', 0xff7043], ['Mint', 0x26a69a],
 ];
+const DRIVE_EVERY = 5;                                     // physics steps per bot decision (600 Hz / 5 = 120 Hz)
 const hex = (c) => '#' + c.toString(16).padStart(6, '0');
 
 /**
@@ -70,14 +71,16 @@ export class Race {
   step(DT) {
     this.clock += DT;
     const all = this._all || (this._all = [this.player.vehicle, ...this.bots.map((b) => b.vehicle)]);
-    for (const b of this.bots) {
+    // the bots think at 120 Hz (each on its own step of five, so the work is spread evenly); their cars run at the full rate
+    const tick = this._tick = ((this._tick ?? -1) + 1) % DRIVE_EVERY;
+    this.bots.forEach((b, k) => {
       const waiting = this.clock < b.goAt;
       if (waiting) b.vehicle.setInput({ steer: 0, throttle: 0.45, brake: 0, handbrake: 1, clutch: 0 });   // revving on the grid
-      else b.driver.drive(DT, b.others || (b.others = all.filter((v) => v !== b.vehicle)));
+      else if (k % DRIVE_EVERY === tick || b.vehicle.input.handbrake) b.driver.drive(DT * DRIVE_EVERY, b.others || (b.others = all.filter((v) => v !== b.vehicle)));
       b.vehicle.step(DT);
       b.vehicle.wallContact = null;
       if (waiting) { const bv = b.vehicle.body; bv.velocity.x = 0; bv.velocity.z = 0; bv.angularVelocity.y = 0; }
-    }
+    });
     let bump = 0;
     for (let i = 0; i < all.length; i++) for (let j = i + 1; j < all.length; j++) {
       const h = collideCars(all[i], all[j]);

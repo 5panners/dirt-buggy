@@ -147,7 +147,7 @@ export class Hud {
     this._fN = (this._fN || 0) + 1; this._fT = (this._fT || 0) + dt;
     if (this._fT < 0.5) return;
     const f = this._fN / this._fT, e = this.el.hFps;
-    e.textContent = `${Math.round(f)} fps`;
+    e.textContent = `${Math.round(f)} fps${this.renderScale && this.renderScale < 0.99 ? ` · ${Math.round(this.renderScale * 100)}%` : ''}`;
     e.classList.toggle('low', f < 45);
     this._fN = 0; this._fT = 0;
   }

@@ -51,45 +51,60 @@ export class TrackView {
   }
 
   _ground() {
-    const w = this.world, n = w.n, half = w.half, res = w.res;
-    const geo = new THREE.BufferGeometry();
-    const pos = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2);
-    const tmp = new THREE.Color();
-    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
-      const k = j * n + i, x = i * res - half, z = j * res - half;
-      pos[k * 3] = x; pos[k * 3 + 1] = w.height[k]; pos[k * 3 + 2] = z;
-      uv[k * 2] = x / 6; uv[k * 2 + 1] = z / 6;
+    // The ground is drawn at 2 m (the physics grid is 1 m: the track surface is planar across, so nothing visible is lost)
+    // and cut into 70 m tiles, so the tiles behind the camera are culled. Normals come from the heightfield itself, so
+    // tile edges match exactly.
+    const w = this.world, n = w.n, half = w.half, res = w.res, S = 2, m = Math.floor((n - 1) / S) + 1;
+    const H = new Float32Array(m * m), C = new Float32Array(m * m * 3);
+    for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) {
+      const k = j * S * n + i * S, x = i * S * res - half, z = j * S * res - half, q = j * m + i;
+      H[q] = w.height[k];
       const sid = w.surface[k], c = SURFACES[sid].color;
       let r = c[0], g = c[1], b = c[2];
       const nz = valueNoise(x * 0.08, z * 0.08) * 0.5 + valueNoise(x * 0.3, z * 0.3) * 0.25;
       if (sid === SURF.Dirt) {
         // red clay: darker, packed racing groove near the inside, looser lighter cushion up by the wall
-        const idx = w.trackIdx[k], s = w.track[idx], lat = w.trackLat[k];
+        const s = w.track[w.trackIdx[k]], lat = w.trackLat[k];
         const groove = Math.exp(-(((lat + s.w * 0.12) / (s.w * 0.22)) ** 2));
         const cushion = Math.max(0, Math.min(1, (lat - s.w * 0.3) / (s.w * 0.25)));
-        r = 0.52; g = 0.30; b = 0.18;
         const f = 1 - 0.22 * groove + 0.12 * cushion + nz * 0.25;
-        r *= f; g *= f; b *= f * 0.98;
+        r = 0.52 * f; g = 0.30 * f; b = 0.18 * f * 0.98;
       } else if (sid === SURF.Grass) {
         const f = 1 + nz * 0.35;
-        tmp.setRGB(0.26 * f, 0.43 * f, 0.17 * f); r = tmp.r; g = tmp.g; b = tmp.b;
+        r = 0.26 * f; g = 0.43 * f; b = 0.17 * f;
       }
-      col[k * 3] = r; col[k * 3 + 1] = g; col[k * 3 + 2] = b;
+      C[q * 3] = r; C[q * 3 + 1] = g; C[q * 3 + 2] = b;
     }
-    const idx = new Uint32Array((n - 1) * (n - 1) * 6);
+    const h = (i, j) => H[Math.min(m - 1, Math.max(0, j)) * m + Math.min(m - 1, Math.max(0, i))];
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, map: noiseTexture() });
+    const T = 35, nv = T + 1;                                   // quads per tile side (70 m)
+    const idx = new Uint16Array(T * T * 6);
     let q = 0;
-    for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {
-      const a = j * n + i, b = a + 1, c = a + n, d = c + 1;
+    for (let j = 0; j < T; j++) for (let i = 0; i < T; i++) {
+      const a = j * nv + i, b = a + 1, c = a + nv, d = c + 1;
       idx[q++] = a; idx[q++] = c; idx[q++] = b; idx[q++] = b; idx[q++] = c; idx[q++] = d;
     }
-    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
-    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
-    geo.setIndex(new THREE.BufferAttribute(idx, 1));
-    geo.computeVertexNormals();
-    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, map: noiseTexture() });
-    const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true;
-    this.scene.add(mesh);
+    const index = new THREE.BufferAttribute(idx, 1);
+    for (let tj = 0; tj < m - 1; tj += T) for (let ti = 0; ti < m - 1; ti += T) {
+      const pos = new Float32Array(nv * nv * 3), nor = new Float32Array(nv * nv * 3), col = new Float32Array(nv * nv * 3), uv = new Float32Array(nv * nv * 2);
+      for (let j = 0; j < nv; j++) for (let i = 0; i < nv; i++) {
+        const gi = Math.min(m - 1, ti + i), gj = Math.min(m - 1, tj + j), v = j * nv + i, x = gi * S * res - half, z = gj * S * res - half;
+        pos[v * 3] = x; pos[v * 3 + 1] = h(gi, gj); pos[v * 3 + 2] = z;
+        const nx = (h(gi - 1, gj) - h(gi + 1, gj)) / (2 * S * res), nz = (h(gi, gj - 1) - h(gi, gj + 1)) / (2 * S * res), l = Math.hypot(nx, 1, nz);
+        nor[v * 3] = nx / l; nor[v * 3 + 1] = 1 / l; nor[v * 3 + 2] = nz / l;
+        const c = (gj * m + gi) * 3; col[v * 3] = C[c]; col[v * 3 + 1] = C[c + 1]; col[v * 3 + 2] = C[c + 2];
+        uv[v * 2] = x / 6; uv[v * 2 + 1] = z / 6;
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+      geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+      geo.setIndex(index);
+      geo.computeBoundingSphere();
+      const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true; mesh.matrixAutoUpdate = false;
+      this.scene.add(mesh);
+    }
     // a wide flat plain out to the horizon so the world doesn't end at the edge of the heightfield
     const plain = new THREE.Mesh(new THREE.RingGeometry(half * 0.95, 2800, 64, 1), new THREE.MeshStandardMaterial({ color: 0x3e6427, roughness: 1 }));
     plain.rotation.x = -Math.PI / 2; plain.position.y = -0.6;
@@ -138,21 +153,23 @@ export class TrackView {
     fg.setAttribute('position', new THREE.Float32BufferAttribute(fpos, 3)); fg.setAttribute('uv', new THREE.Float32BufferAttribute(fuv, 2));
     this.scene.add(new THREE.Mesh(fg, new THREE.MeshBasicMaterial({ map: meshTex, transparent: true, side: THREE.DoubleSide, depthWrite: false, opacity: 0.8 })));
 
-    // infield tyre wall: stacks of three tyres, every other stack painted white
+    // infield tyre wall: stacks of three tyres, every fourth stack-pair painted white. One instanced cylinder per stack
+    // (the grooves between the tyres are in the texture) and no shadow casting: a few thousand cheap instances.
     const stacks = [];
     for (const w of tyres) for (let d = 0; d < w.len; d += 0.75) stacks.push([w.ax + w.dx * d / w.len, w.base, w.az + w.dz * d / w.len]);
-    const tyreGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.27, 14);
-    const black = new THREE.InstancedMesh(tyreGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }), stacks.length * 3);
-    let b = 0;
-    stacks.forEach(([x, y, z], i) => {
-      for (let l = 0; l < 3; l++) {
-        dummy.position.set(x, y + 0.14 + l * 0.28, z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
-        black.setMatrixAt(b, dummy.matrix);
-        black.setColorAt(b, new THREE.Color(Math.floor(i / 4) % 2 ? 0xf2f2f2 : 0x1b1b1b));
-        b++;
-      }
+    const tyreTex = canvasTexture(16, 64, (g, W, H) => {
+      g.fillStyle = '#fff'; g.fillRect(0, 0, W, H);
+      g.fillStyle = 'rgba(0,0,0,0.75)'; for (const y of [0, H / 3, 2 * H / 3, H - 2]) g.fillRect(0, y - 1, W, 3);
+      g.fillStyle = 'rgba(0,0,0,0.18)'; for (let y = 4; y < H; y += 6) g.fillRect(0, y, W, 1);
     });
-    black.castShadow = true; black.receiveShadow = true;
+    const tyreGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.82, 10, 1, false);
+    const black = new THREE.InstancedMesh(tyreGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, map: tyreTex }), stacks.length);
+    stacks.forEach(([x, y, z], i) => {
+      dummy.position.set(x, y + 0.41, z); dummy.rotation.set(0, (i * 1.7) % 6.28, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
+      black.setMatrixAt(i, dummy.matrix);
+      black.setColorAt(i, new THREE.Color(Math.floor(i / 4) % 2 ? 0xf2f2f2 : 0x262626));
+    });
+    black.receiveShadow = true;
     this.scene.add(black);
   }
 

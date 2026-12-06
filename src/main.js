@@ -32,7 +32,9 @@ class App {
   init() {
     // ---- renderer / scene
     const renderer = this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+    this.maxPR = Math.min(devicePixelRatio, 2); this.minPR = Math.max(0.6, this.maxPR * 0.5); this.pr = this.maxPR;
+    renderer.setPixelRatio(this.pr);
+    this.adapt = { n: 0, t: 0, good: 0, cool: 0, top: 0 };
     renderer.setSize(innerWidth, innerHeight);
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -95,6 +97,25 @@ class App {
     addEventListener('pointerdown', this._start); addEventListener('keydown', this._start);
     this.acc = 0; this.last = performance.now();
     renderer.setAnimationLoop(() => this.frame());
+  }
+
+  /**
+   * Adaptive resolution: once a second, if the frame rate is under 50 the render scale drops a step (down to half the
+   * screen's pixel density, or 0.6); after 5 s running at the display's full rate it creeps back up. A step up that
+   * costs frames is undone and not tried again for 30 s.
+   */
+  _adaptResolution(dt) {
+    const a = this.adapt;
+    if (document.hidden || dt > 0.25) return;
+    a.n++; a.t += dt; a.cool = Math.max(0, a.cool - dt);
+    if (a.t < 1) return;
+    const fps = a.n / a.t; a.n = 0; a.t = 0;
+    a.top = Math.max(a.top * 0.995, Math.min(fps, 240));          // the display's refresh rate, as far as we can tell
+    let pr = this.pr;
+    if (fps < 50 && pr > this.minPR) { if (a.raised) a.cool = 30; pr = Math.max(this.minPR, pr * 0.85); a.good = 0; }
+    else if (fps > a.top * 0.93 && pr < this.maxPR && a.cool <= 0) { if ((a.good += 1) >= 5) { pr = Math.min(this.maxPR, pr * 1.1); a.good = 0; a.raised = true; } }
+    else { a.good = 0; a.raised = false; }
+    if (Math.abs(pr - this.pr) > 1e-3) { this.pr = pr; this.renderer.setPixelRatio(pr); this.hud.renderScale = pr / this.maxPR; }
   }
 
   currentYaw() { const f = this.vehicle.body.localDir(new Vec3(0, 0, 1), new Vec3()); return Math.atan2(f.x, f.z); }
@@ -187,6 +208,7 @@ class App {
     if (this.started && inp.pressed.menu) { this.hud.hideResults(); this.racePanel.toggle(); }   // Esc / Start: the race panel
     else this.racePanel.update(dt, inp);
     const paused = !this.started || this.racePanel.isOpen;
+    if (!paused) this._adaptResolution(dt);
     this.audio.setPaused(paused);
     if (!paused) {
       if (inp.pressed.camera) { this.rig.next(); this.hud.toast(`Camera: ${this.rig.modeName}`, 1000); }
