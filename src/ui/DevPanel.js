@@ -252,6 +252,7 @@ export class DevPanel {
       const load = (w.Fz ?? 0) / 1000, sa = (w.tire.slipAngle ?? 0) * 180 / Math.PI, sr = w.tire.slipRatio ?? 0, sus = w.compression ?? 0;
       return `${names[i]} ${w.contact ? (w.surface?.name ?? '').padEnd(6).slice(0, 6) : 'air   '} load ${f1(load)} kN  slip ${f1(sa)}°  ${sr.toFixed(2).padStart(5)}  susp ${(sus * 100).toFixed(0).padStart(3)} cm`;
     }).join('\n');
-    this.tele.textContent = `${(v.speed * 3.6).toFixed(0).padStart(3)} km/h  ${v.rpm.toFixed(0).padStart(5)} rpm  gear ${v.drivetrain.gearbox.gear}  g lat ${(t.gLat ?? 0).toFixed(2)}  long ${(t.gLong ?? 0).toFixed(2)}\nslip angle ${f1((t.slipAngle ?? 0) * 180 / Math.PI)}°  yaw ${f1((t.yawRate ?? 0) * 180 / Math.PI)}°/s\n${wheels}`;
+    const mph = this.app.hud.mph;
+    this.tele.textContent = `${(v.speed * (mph ? 2.23694 : 3.6)).toFixed(0).padStart(3)} ${mph ? 'mph' : 'km/h'}  ${v.rpm.toFixed(0).padStart(5)} rpm  gear ${v.drivetrain.gearbox.gear}  g lat ${(t.gLat ?? 0).toFixed(2)}  long ${(t.gLong ?? 0).toFixed(2)}\nslip angle ${f1((t.slipAngle ?? 0) * 180 / Math.PI)}°  yaw ${f1((t.yawRate ?? 0) * 180 / Math.PI)}°/s\n${wheels}`;
   }
 }

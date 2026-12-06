@@ -10,7 +10,7 @@ npm test           # headless: a pursuit driver laps the oval (~33 s laps; repor
 ## Controls
 
 W / ↑ throttle · S / ↓ brake and reverse · A D / ← → steer · Space handbrake · C camera · B look back ·
-R reset onto the track · F next spawn point · G auto/manual gearbox · E / Q shift · U km/h / mph · M sound · H help.
+R reset onto the track · F next spawn point · G auto/manual gearbox · E / Q shift · U mph / km/h (mph by default) · M sound · H help.
 **Tab** opens the developer tab: live sliders for the buggy's chassis, suspension, tyres, engine, diff, brakes, steering
 and aero, plus the track's dirt and grass surfaces; a telemetry readout (per-wheel surface, load, slip, suspension);
 export/import of the config as JSON. Tweaks are saved in the browser (`dirtBuggy.dev.*` in localStorage) until **Reset all**.

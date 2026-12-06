@@ -13,7 +13,7 @@ export class Hud {
       </div>
       <div class="dash">
         <div class="rev"><div id="hRev"></div></div>
-        <div class="dial"><b id="hSpeed">0</b><span id="hUnit">km/h</span></div>
+        <div class="dial"><b id="hSpeed">0</b><span id="hUnit">mph</span></div>
         <div class="gear" id="hGear">N</div>
       </div>
       <div class="topc">
@@ -35,14 +35,15 @@ export class Hud {
         <h2>Dirt Buggy</h2>
         <p><b>W / ↑</b> throttle · <b>S / ↓</b> brake / reverse · <b>A D / ← →</b> steer · <b>Space</b> handbrake</p>
         <p><b>C</b> camera · <b>B</b> look back · <b>R</b> reset onto the track · <b>F</b> next spawn point</p>
-        <p><b>G</b> auto / manual gearbox · <b>E / Q</b> shift up / down · <b>U</b> km/h / mph · <b>M</b> sound · <b>H</b> this help</p>
+        <p><b>G</b> auto / manual gearbox · <b>E / Q</b> shift up / down · <b>U</b> mph / km/h · <b>M</b> sound · <b>H</b> this help</p>
         <p><b>Esc</b> race panel: bots (up to 10), difficulty, laps · <b>O</b> start / end a race · <b>K</b> bot skill · <b>L</b> laps</p>
         <p><b>Tab</b> developer tab: live physics sliders, telemetry, export / import</p>
         <p class="dim">A gamepad works too. Flick it in, catch the slide on the throttle.</p>
       </div>`;
     this.el = Object.fromEntries([...root.querySelectorAll('[id]')].map((e) => [e.id, e]));
     this.mph = false; this.toastT = 0;
-    try { this.mph = localStorage.getItem('dirtBuggy.units') === 'mph'; } catch { /* ignore */ }
+    this.mph = true;                                     // mph unless you've switched to km/h (U)
+    try { this.mph = localStorage.getItem('dirtBuggy.units') !== 'kmh'; } catch { /* ignore */ }
     this.drift = { active: false, len: 0, angle: 0, idle: 0, last: null, best: 0 };
     try { this.drift.best = +localStorage.getItem('dirtBuggy.bestDrift') || 0; } catch { /* ignore */ }
     this.drift.hold = 0;                                  // seconds the finished drift stays on screen
