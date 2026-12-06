@@ -18,6 +18,12 @@ The **drift meter** (top centre, only while you drift and for 2 s after) counts 
 down. Gaps under 0.6 s keep the drift going; spinning past 100° or hitting the wall loses it. Best is saved in the browser.
 A **jump** shows its length (take-off to landing, flights over 0.2 s above 30 km/h) for a couple of seconds, flagged
 when it beats your saved best.
+**O** starts a race against **14 bots** (the Vehicle Sim's AI driver, `src/game/BotDriver.js`), all in Rascals with your
+exact setup (developer-tab changes are copied to them live). You start at the back of the grid; five red lights, then go.
+Position, lap and gap show under the lap times, the running order down the right, results at the flag. **O** again ends
+it, **K** cycles bot skill (Rookie / Club / Pro / Alien), **L** race length (3 / 5 / 10 / 20 laps). The bots start with
+no calibration for this track and learn the Rascal's grip as they drive. `node tools/race-test.mjs [skill]` runs a
+headless race.
 Gamepads work too (same default mapping as the Vehicle Sim).
 
 ## Where it comes from
@@ -33,7 +39,8 @@ The physics and the buggy are copied from the Vehicle Sim (`../Vehicle Sim`), no
 | `src/input/InputManager.js`, `src/audio/VehicleAudio.js`, `src/game/LapTimer.js` | unchanged apart from storage keys (`dirtBuggy.*`) |
 
 New for Dirt Buggy: `src/world/oval.js` (the track), `src/render/TrackView.js` (ground, walls, fence, gantry, grandstand,
-lights, trees), `src/ui/Hud.js`, `src/ui/DevPanel.js`, `src/main.js`.
+lights, trees), `src/ui/Hud.js`, `src/ui/DevPanel.js`, `src/game/Race.js`, `src/main.js`.
+Also copied: `src/game/BotDriver.js` (storage key changed, no offline calibration) and `src/game/RaceStart.js` (grid and lights).
 
 ## The track
 

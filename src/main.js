@@ -14,6 +14,9 @@ import { InputManager } from './input/InputManager.js';
 import { VehicleAudio } from './audio/VehicleAudio.js';
 import { Hud } from './ui/Hud.js';
 import { DevPanel } from './ui/DevPanel.js';
+import { Race } from './game/Race.js';
+import { StartLights } from './game/RaceStart.js';
+import { BOT_SKILLS } from './game/BotDriver.js';
 
 const PHYSICS_HZ = 600;          // fixed physics rate, as in the Vehicle Sim: stiff tyres and suspension stay stable
 const DT = 1 / PHYSICS_HZ;
@@ -62,6 +65,8 @@ class App {
     this.rig.groundAt = (x, z) => this.world.heightAt(x, z);
     this.rig.world = this.world;
     this.lap = new LapTimer(this.world);
+    this.lights = new StartLights();
+    this.race = null;
 
     // ---- io
     this.input = new InputManager();
@@ -83,7 +88,7 @@ class App {
       if (this.started) return;
       this.started = true; this.audio.start();
       document.getElementById('loading').remove();
-      this.hud.toast(this.dev.tweaked ? 'Developer tweaks loaded (Tab to see them)' : 'Cross the line to start the clock · H for controls', 3500);
+      this.hud.toast(this.dev.tweaked ? 'Developer tweaks loaded (Tab to see them)' : 'O: race 14 bots · H for controls', 3500);
     };
     addEventListener('pointerdown', this._start); addEventListener('keydown', this._start);
     this.acc = 0; this.last = performance.now();
@@ -115,11 +120,54 @@ class App {
     this.placeCar(s.x + s.rx * lat, s.z + s.rz * lat, Math.atan2(s.tx, s.tz));
   }
 
+  // ------------------------------------------------------------------ races
+  get raceSettings() { let s = {}; try { s = JSON.parse(localStorage.getItem('dirtBuggy.race') || '{}'); } catch { /* ignore */ } return { skill: 2, laps: 5, ...s }; }
+  set raceSettings(s) { try { localStorage.setItem('dirtBuggy.race', JSON.stringify(s)); } catch { /* ignore */ } }
+
+  /** O: 14 bots in Rascals with your setup, you at the back of the grid, the lights, then laps to the flag */
+  startRace() {
+    this.endRace(true);
+    const { skill, laps } = this.raceSettings;
+    this.race = new Race(this.world, this.vehicle, {
+      skill, laps,
+      makeView: (vehicle, color) => { const view = new CarView(this.scene); view.tint = color; view.build(vehicle); return view; },
+    });
+    this.race.player.lap = this.lap;
+    this.restartRace();
+  }
+
+  restartRace() {
+    const slot = this.race.start();
+    this.placeCar(slot.x, slot.z, slot.yaw);
+    this.lights.begin();
+    this.hud.hideResults();
+    this.hud.toast(`${this.race.laps}-lap race · 14 bots (${this.race.skill.name}) · you start P${this.race.myGrid + 1}`, 2600);
+  }
+
+  endRace(silent = false) {
+    if (!this.race) return;
+    for (const b of this.race.bots) { b.view.group.removeFromParent(); b.view.blob.removeFromParent(); b.view.pool.removeFromParent(); this.audio.dropVoice(b); }
+    this.race.dispose(); this.race = null;
+    this.lights.phase = 'idle'; this.lights.lit = 0;
+    this.hud.setRace(null); this.hud.setLights(0, false); this.hud.hideResults();
+    if (!silent) this.hud.toast('Race ended');
+  }
+
   _keys() {
     addEventListener('keydown', (e) => {
       if (e.code === 'Tab') { e.preventDefault(); this.dev.toggle(); return; }
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
-      if (e.code === 'KeyF') { this.spawnIndex = (this.spawnIndex + 1) % this.spawnNames.length; this.spawn(this.spawnNames[this.spawnIndex]); }
+      if (e.code === 'KeyO') { if (this.race && !this.race.over) this.endRace(); else this.startRace(); }
+      else if (e.code === 'KeyK') {
+        const rs = this.raceSettings, i = (rs.skill + 1) % BOT_SKILLS.length;
+        this.raceSettings = { ...rs, skill: i }; this.race?.setSkill(i);
+        this.hud.toast(`Bot skill: ${BOT_SKILLS[i].name}`);
+      }
+      else if (e.code === 'KeyL') {
+        const rs = this.raceSettings, opts = [3, 5, 10, 20], laps = opts[(opts.indexOf(rs.laps) + 1) % opts.length];
+        this.raceSettings = { ...rs, laps }; this.hud.toast(`Race length: ${laps} laps${this.race ? ' (from the next race)' : ''}`);
+      }
+      else if (e.code === 'KeyF') { this.endRace(true); this.spawnIndex = (this.spawnIndex + 1) % this.spawnNames.length; this.spawn(this.spawnNames[this.spawnIndex]); }
       else if (e.code === 'KeyU') this.hud.toast(`Speed in ${this.hud.toggleUnits()}`, 900);
       else if (e.code === 'KeyM') this.hud.toast(this.audio.toggleMute() ? 'Sound off' : 'Sound on');
       else if (e.code === 'KeyH') this.hud.toggleHelp();
@@ -137,18 +185,34 @@ class App {
     this.audio.setPaused(paused);
     if (!paused) {
       if (inp.pressed.camera) { this.rig.next(); this.hud.toast(`Camera: ${this.rig.modeName}`, 1000); }
-      if (inp.pressed.menu) this.hud.toggleHelp();
+      if (inp.pressed.menu) { if (this.hud.resultsOpen) this.hud.hideResults(); else this.hud.toggleHelp(); }
       if (inp.pressed.reset) this.resetToTrack();
       if (inp.pressed.shiftUp || inp.pressed.shiftDown) {
         if (v.assists.autoGearbox) { v.assists.autoGearbox = false; this.hud.toast('Manual gearbox (G toggles)'); }
         inp.pressed.shiftUp ? v.shiftUp() : v.shiftDown();
       }
-      const s = inp.state;
-      v.setInput({ steer: s.steer, throttle: s.throttle, brake: s.brake, handbrake: s.handbrake, clutch: s.clutch });
+      const s = inp.state, held = this.lights.held, race = this.race;   // on the grid: handbrake on (you can rev), car pinned
+      v.setInput(held ? { steer: s.steer, throttle: s.throttle, brake: 0, handbrake: 1, clutch: 0 } : { steer: s.steer, throttle: s.throttle, brake: s.brake, handbrake: s.handbrake, clutch: s.clutch });
       this.acc += dt;
-      let n = 0;
-      while (this.acc >= DT && n < MAX_STEPS_PER_FRAME) { v.step(DT); this.acc -= DT; n++; }
+      let n = 0, bump = 0;
+      while (this.acc >= DT && n < MAX_STEPS_PER_FRAME) {
+        v.step(DT);
+        if (race) bump = Math.max(bump, race.step(DT));
+        if (held) { v.body.velocity.x = 0; v.body.velocity.z = 0; v.body.angularVelocity.y = 0; }
+        this.acc -= DT; n++;
+      }
       if (n === MAX_STEPS_PER_FRAME) this.acc = 0;
+      if (bump > 1.5) this.audio.thump(Math.min(1, bump / 12));
+      const lev = this.lights.update(dt);
+      if (lev === 'out') { race?.go(); this.hud.toast('GO!', 1000); }
+      this.hud.setLights(this.lights.lit, this.lights.phase === 'lights' || (this.lights.phase === 'go' && this.lights.t < 1));
+      if (race) {
+        for (const b of race.bots) if (b.vehicle.body.position.y < -30) b.driver.placeAt(b.driver.idx);
+        for (const e of race.update(dt)) {
+          if (e.type === 'finish' && !e.car.isPlayer && e.place === 1) this.hud.toast(`${e.car.name} wins!`, 2000);
+          if (e.type === 'over') this.hud.showResults(race.resultsHtml());
+        }
+      }
       if (v.body.position.y < -30) this.spawn(this.spawnNames[0]);
       const ev = this.lap.update(dt, v.body.position.x, v.body.position.z);
       if (ev === 'start') this.hud.toast('Clock running', 1000);
@@ -159,10 +223,15 @@ class App {
 
     // ---- views
     this.carView.update(v, inp.state.brake);
+    if (this.race) {
+      for (const b of this.race.bots) b.view.update(b.vehicle, b.vehicle.input.brake);
+      if ((this._raceHud = (this._raceHud || 0) + 1) % 6 === 1) this.hud.setRace(this.race);   // a few times a second is plenty
+    }
     const wc = v.wallContact;
     if (!paused) {
       this.effects.update(dt, v);
       const cars = [{ view: this.carView, vehicle: v }];
+      if (this.race) for (const b of this.race.bots) cars.push({ view: b.view, vehicle: b.vehicle });
       this.exhaust.update(dt, this.camera, cars);
       this.roost.update(dt, cars);
       this.ruts.update(cars, this.world);
@@ -176,6 +245,13 @@ class App {
     this.dev.update(dt);
     if (!paused) {
       this.audio.update(v, false);
+      if (this.race) {                                     // the five nearest bots are heard, placed around you
+        const p0 = v.body.position, d2 = (b) => (b.vehicle.body.position.x - p0.x) ** 2 + (b.vehicle.body.position.z - p0.z) ** 2;
+        const near = [...this.race.bots].sort((a, b) => d2(a) - d2(b)).slice(0, 5);
+        this.audio.updateOthers(v, near.map((b, i) => ({ key: b, vehicle: b.vehicle, index: i })));
+        const keep = new Set([...this.race.bots].sort((a, b) => d2(a) - d2(b)).slice(0, 8));
+        for (const b of this.race.bots) if (!keep.has(b)) this.audio.dropVoice(b);   // don't keep fourteen engines running
+      }
       const t = v.telemetry;
       let rough = 0;
       for (const w of v.wheels) if (w.contact && w.surface) rough = Math.max(rough, w.surface.bump * 30 * Math.min(1, v.speed / 20));

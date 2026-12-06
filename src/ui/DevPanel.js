@@ -142,6 +142,7 @@ export class DevPanel {
     const v = this.app.vehicle, assists = v.assists;
     v.setConfig(cfg); v.assists = assists;
     this._save();
+    this.app.race?.syncSpec();                           // the bots always drive your exact setup
   }
 
   resetAll() {
@@ -150,6 +151,7 @@ export class DevPanel {
     this.torqueScale = 1;
     const v = this.app.vehicle, assists = v.assists;
     v.setConfig(structuredClone(this.base)); v.assists = assists;
+    this.app.race?.syncSpec();
     this.app.carView.build(v);
     this.render();
     this.app.hud.toast('Physics reset to the Rascal defaults');

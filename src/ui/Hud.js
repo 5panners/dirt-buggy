@@ -23,12 +23,17 @@ export class Hud {
         <div class="d-stats" id="hDStats"></div>
       </div>
       <div class="jump" id="hJump"><div class="j-title" id="hJTitle">JUMP</div><div class="j-len"><b id="hJLen">0.0</b><span>m</span></div><div class="j-stats" id="hJStats"></div></div>
+      <div class="race" id="hRace"></div>
+      <div class="tower" id="hTower"></div>
+      <div class="lights" id="hLights"><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="results" id="hResults"></div>
       <div class="toast" id="hToast"></div>
       <div class="help" id="hHelp">
         <h2>Dirt Buggy</h2>
         <p><b>W / ↑</b> throttle · <b>S / ↓</b> brake / reverse · <b>A D / ← →</b> steer · <b>Space</b> handbrake</p>
         <p><b>C</b> camera · <b>B</b> look back · <b>R</b> reset onto the track · <b>F</b> next spawn point</p>
         <p><b>G</b> auto / manual gearbox · <b>E / Q</b> shift up / down · <b>U</b> km/h / mph · <b>M</b> sound · <b>H</b> this help</p>
+        <p><b>O</b> race 14 bots / end the race · <b>K</b> bot skill · <b>L</b> race length</p>
         <p><b>Tab</b> developer tab: live physics sliders, telemetry, export / import</p>
         <p class="dim">A gamepad works too. Flick it in, catch the slide on the throttle.</p>
       </div>`;
@@ -109,6 +114,24 @@ export class Hud {
     e.hDBar.classList.toggle('over', d.active && d.len > d.best && d.best > 0);
     e.hDStats.textContent = `last ${d.last !== null ? d.last.toFixed(1) : '–'} m · best ${d.best ? d.best.toFixed(1) : '–'} m`;
   }
+
+  /** race panel under the lap times and the running order down the right (null hides both) */
+  setRace(race) {
+    const e = this.el, on = !!race;
+    e.hRace.classList.toggle('on', on); e.hTower.classList.toggle('on', on);
+    if (!on) return;
+    const a = race.hudHtml(), b = race.towerHtml();
+    if (e.hRace._h !== a) e.hRace.innerHTML = e.hRace._h = a;
+    if (e.hTower._h !== b) e.hTower.innerHTML = e.hTower._h = b;
+  }
+  /** start lights: n red lights lit, shown while the sequence runs */
+  setLights(n, show) {
+    const e = this.el.hLights;
+    e.classList.toggle('on', show);
+    [...e.children].forEach((l, i) => l.classList.toggle('lit', i < n));
+  }
+  showResults(html) { this.el.hResults.innerHTML = html; this.el.hResults.classList.add('on'); this.resultsOpen = true; }
+  hideResults() { this.el.hResults.classList.remove('on'); this.resultsOpen = false; }
 
   toggleUnits() { this.mph = !this.mph; try { localStorage.setItem('dirtBuggy.units', this.mph ? 'mph' : 'kmh'); } catch { /* ignore */ } return this.mph ? 'mph' : 'km/h'; }
   toggleHelp(on) { this.el.hHelp.classList.toggle('on', on); }

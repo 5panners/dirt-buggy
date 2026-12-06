@@ -86,3 +86,31 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1a120c; col
 .jump .j-len span { font-size: 22px; margin-left: 4px; opacity: 0.7; }
 .jump .j-stats { font-size: 15px; opacity: 0.75; }
 .jump.best .j-title, .jump.best .j-len b { color: #4cd964; }
+
+/* race: position panel, running order, start lights, results */
+.race { position: absolute; top: 172px; left: 18px; min-width: 230px; padding: 8px 14px; background: rgba(20, 12, 8, 0.62); border-left: 4px solid #ffc20e; border-radius: 4px; display: none; }
+.race.on { display: block; }
+.race .pos b { font-size: 44px; font-style: italic; font-weight: 800; color: #ffc20e; line-height: 1; }
+.race .pos { font-size: 22px; }
+.race .rlap { font-size: 18px; opacity: 0.85; }
+.race .rel { font-size: 17px; opacity: 0.8; }
+.race .rel i { font-style: normal; font-weight: 700; }
+.tower { position: absolute; top: 50%; right: 18px; transform: translateY(-50%); width: 130px; background: rgba(20, 12, 8, 0.55); border-radius: 4px; padding: 4px 0; display: none; font-size: 15px; }
+.tower.on { display: block; }
+.tower div { display: flex; align-items: center; gap: 6px; padding: 1px 8px; }
+.tower div span { width: 18px; text-align: right; opacity: 0.7; font-variant-numeric: tabular-nums; }
+.tower div i { width: 4px; height: 13px; border-radius: 1px; }
+.tower div.me { background: rgba(255, 194, 14, 0.25); font-weight: 800; color: #ffc20e; }
+.lights { position: absolute; top: 34%; left: 50%; transform: translateX(-50%); display: none; gap: 14px; padding: 12px 18px; background: rgba(10, 10, 10, 0.75); border-radius: 10px; }
+.lights.on { display: flex; }
+.lights i { width: 38px; height: 38px; border-radius: 50%; background: #2a0d0d; box-shadow: inset 0 0 6px #000; }
+.lights i.lit { background: #ff2a1a; box-shadow: 0 0 18px #ff2a1a, inset 0 0 6px #ffb3a8; }
+.results { position: absolute; top: 50%; left: 50%; transform: translate(-50%, -50%); padding: 16px 24px; background: rgba(18, 12, 8, 0.92); border-radius: 8px; border-top: 4px solid #ffc20e; display: none; pointer-events: auto; max-height: 90vh; overflow: auto; }
+.results.on { display: block; }
+.results h2 { margin: 0 0 8px; font-style: italic; color: #ffc20e; font-size: 34px; }
+.results table { border-collapse: collapse; font-size: 18px; }
+.results td, .results th { padding: 2px 12px; text-align: left; font-variant-numeric: tabular-nums; }
+.results th { opacity: 0.6; font-weight: 600; }
+.results td i { display: inline-block; width: 4px; height: 13px; margin-right: 8px; vertical-align: -1px; }
+.results tr.me { color: #ffc20e; font-weight: 800; }
+.results .dim { opacity: 0.6; margin: 10px 0 0; }
