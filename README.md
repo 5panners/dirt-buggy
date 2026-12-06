@@ -14,8 +14,10 @@ R reset onto the track · F next spawn point · G auto/manual gearbox · E / Q s
 **Tab** opens the developer tab: live sliders for the buggy's chassis, suspension, tyres, engine, diff, brakes, steering
 and aero, plus the track's dirt and grass surfaces; a telemetry readout (per-wheel surface, load, slip, suspension);
 export/import of the config as JSON. Tweaks are saved in the browser (`dirtBuggy.dev.*` in localStorage) until **Reset all**.
-The **drift meter** (top centre) counts the metres you travel sideways: body slip over 12°, above 20 km/h, rear wheels
+The **drift meter** (top centre, only while you drift and for 2 s after) counts the metres you travel sideways: body slip over 12°, above 20 km/h, rear wheels
 down. Gaps under 0.6 s keep the drift going; spinning past 100° or hitting the wall loses it. Best is saved in the browser.
+A **jump** shows its length (take-off to landing, flights over 0.2 s above 30 km/h) for a couple of seconds, flagged
+when it beats your saved best.
 Gamepads work too (same default mapping as the Vehicle Sim).
 
 ## Where it comes from

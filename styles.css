@@ -29,7 +29,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1a120c; col
 .dash .dial span { font-size: 18px; margin-left: 6px; opacity: 0.7; }
 .dash .gear { font-size: 56px; font-weight: 800; color: #ffc20e; line-height: 0.9; }
 
-.toast { position: absolute; top: 30%; left: 50%; transform: translateX(-50%); padding: 8px 20px; font-size: 30px; font-weight: 700; font-style: italic;
+.toast { position: absolute; top: 42%; left: 50%; transform: translateX(-50%); padding: 8px 20px; font-size: 30px; font-weight: 700; font-style: italic;
   background: rgba(20, 12, 8, 0.66); border-radius: 4px; opacity: 0; transition: opacity 0.25s; white-space: nowrap; }
 .toast.on { opacity: 1; }
 
@@ -75,3 +75,14 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1a120c; col
 .drift .d-bar div { height: 100%; width: 0; background: #ffc20e; }
 .drift .d-bar div.over { background: #4cd964; }
 .drift .d-stats { font-size: 15px; opacity: 0.75; }
+.drift.best .d-angle, .drift.best .d-len b { color: #4cd964; opacity: 1; }
+
+/* jump length popup */
+.jump { position: absolute; top: 160px; left: 50%; transform: translateX(-50%) scale(0.9); min-width: 220px; padding: 6px 16px 8px; text-align: center;
+  background: rgba(20, 12, 8, 0.55); border-radius: 6px; opacity: 0; transition: opacity 0.2s, transform 0.2s; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6); }
+.jump.show { opacity: 1; transform: translateX(-50%) scale(1); }
+.jump .j-title { font-size: 20px; font-weight: 800; letter-spacing: 3px; color: #ffc20e; }
+.jump .j-len b { font-size: 52px; font-style: italic; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+.jump .j-len span { font-size: 22px; margin-left: 4px; opacity: 0.7; }
+.jump .j-stats { font-size: 15px; opacity: 0.75; }
+.jump.best .j-title, .jump.best .j-len b { color: #4cd964; }

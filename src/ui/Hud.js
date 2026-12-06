@@ -22,6 +22,7 @@ export class Hud {
         <div class="d-bar"><div id="hDBar"></div></div>
         <div class="d-stats" id="hDStats"></div>
       </div>
+      <div class="jump" id="hJump"><div class="j-title" id="hJTitle">JUMP</div><div class="j-len"><b id="hJLen">0.0</b><span>m</span></div><div class="j-stats" id="hJStats"></div></div>
       <div class="toast" id="hToast"></div>
       <div class="help" id="hHelp">
         <h2>Dirt Buggy</h2>
@@ -36,10 +37,40 @@ export class Hud {
     try { this.mph = localStorage.getItem('dirtBuggy.units') === 'mph'; } catch { /* ignore */ }
     this.drift = { active: false, len: 0, angle: 0, idle: 0, last: null, best: 0 };
     try { this.drift.best = +localStorage.getItem('dirtBuggy.bestDrift') || 0; } catch { /* ignore */ }
+    this.drift.hold = 0;                                  // seconds the finished drift stays on screen
+    this.jump = { air: 0, from: null, best: 0, hold: 0 };
+    try { this.jump.best = +localStorage.getItem('dirtBuggy.bestJump') || 0; } catch { /* ignore */ }
   }
 
-  /** a reset or respawn ends the drift in progress without scoring it */
-  cancelDrift() { Object.assign(this.drift, { active: false, len: 0, idle: 0 }); }
+  /** a reset or respawn ends the drift or jump in progress without scoring it */
+  cancelDrift() { Object.assign(this.drift, { active: false, len: 0, idle: 0, hold: 0 }); this.jump.air = 0; this.jump.from = null; }
+
+  /**
+   * Jump length: the ground distance from where the last wheel leaves the ground to where the first one lands.
+   * Only counts flights of over 0.2 s above 30 km/h (so ruts and the spawn drop don't), shown for a couple of seconds.
+   */
+  _jumpMeter(dt, v) {
+    const j = this.jump, e = this.el, p = v.body.position;
+    const airborne = v.wheels.every((w) => !w.contact);
+    if (airborne) {
+      if (!j.from) { j.from = { x: p.x, z: p.z }; j.air = 0; j.kmh = v.speed * 3.6; }
+      j.air += dt;
+    } else if (j.from) {
+      const len = Math.hypot(p.x - j.from.x, p.z - j.from.z);
+      if (j.air > 0.2 && j.kmh > 30 && len > 3) {
+        const best = len > j.best;
+        if (best) { j.best = len; try { localStorage.setItem('dirtBuggy.bestJump', len.toFixed(1)); } catch { /* ignore */ } }
+        e.hJTitle.textContent = best ? 'JUMP · BEST!' : 'JUMP';
+        e.hJLen.textContent = len.toFixed(1);
+        e.hJStats.textContent = `${j.air.toFixed(2)} s in the air · best ${j.best.toFixed(1)} m`;
+        e.hJump.classList.toggle('best', best);
+        j.hold = 2.5;
+      }
+      j.from = null; j.air = 0;
+    }
+    if (j.hold > 0) j.hold -= dt;
+    e.hJump.classList.toggle('show', j.hold > 0);
+  }
 
   /**
    * Drift length meter: metres travelled while the buggy is sideways (body slip angle over 12 degrees, above 20 km/h,
@@ -61,15 +92,17 @@ export class Hud {
         d.last = d.len;
         const best = d.len > d.best;
         if (best) { d.best = d.len; try { localStorage.setItem('dirtBuggy.bestDrift', d.best.toFixed(1)); } catch { /* ignore */ } }
-        this.toast(`Drift ${d.len.toFixed(1)} m${best ? ' · BEST' : ''}`, 1800);
+        d.hold = 2; d.wasBest = best;
       }
       d.len = 0;
     }
-    const show = d.active || d.last !== null || d.best > 0;
+    if (d.hold > 0 && !d.active) d.hold -= dt;
+    const show = d.active || d.hold > 0;
     e.hDrift.classList.toggle('show', show);
     e.hDrift.classList.toggle('live', d.active);
+    e.hDrift.classList.toggle('best', !d.active && d.hold > 0 && d.wasBest);
     if (!show) return;
-    e.hDAngle.textContent = d.active ? `DRIFT ${Math.round(sliding ? ang : d.angle)}°` : 'DRIFT';
+    e.hDAngle.textContent = d.active ? `DRIFT ${Math.round(sliding ? ang : d.angle)}°` : d.wasBest ? 'DRIFT · BEST!' : 'DRIFT';
     e.hDLen.textContent = (d.active ? d.len : d.last ?? 0).toFixed(1);
     const ref = Math.max(d.best, 50);
     e.hDBar.style.width = `${Math.min(100, (d.active ? d.len : d.last ?? 0) / ref * 100).toFixed(1)}%`;
@@ -96,6 +129,7 @@ export class Hud {
     e.hLast.textContent = LapTimer.fmt(lap.last?.time);
     e.hBest.textContent = LapTimer.fmt(lap.best);
     this._driftMeter(dt, v);
+    this._jumpMeter(dt, v);
     if (this.toastT > 0 && (this.toastT -= dt) <= 0) e.hToast.classList.remove('on');
   }
 }
