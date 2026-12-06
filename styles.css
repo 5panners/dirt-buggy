@@ -63,7 +63,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1a120c; col
 .dev textarea { width: 100%; height: 110px; background: #120c08; color: #e8d8c8; border: 1px solid #5a4030; border-radius: 3px; font: 11px ui-monospace, Menlo, monospace; }
 
 /* drift length meter */
-.drift { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); min-width: 220px; padding: 6px 16px 8px; text-align: center;
+/* drift meter and jump length stack in one column at the top centre */
+.topc { position: absolute; top: 18px; left: 50%; transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.drift { min-width: 220px; padding: 6px 16px 8px; text-align: center;
   background: rgba(20, 12, 8, 0.55); border-radius: 6px; display: none; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6); }
 .drift.show { display: block; }
 .drift .d-angle { font-size: 20px; font-weight: 800; letter-spacing: 3px; opacity: 0.7; }
@@ -78,9 +80,14 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1a120c; col
 .drift.best .d-angle, .drift.best .d-len b { color: #4cd964; opacity: 1; }
 
 /* jump length popup */
-.jump { position: absolute; top: 160px; left: 50%; transform: translateX(-50%) scale(0.9); min-width: 220px; padding: 6px 16px 8px; text-align: center;
-  background: rgba(20, 12, 8, 0.55); border-radius: 6px; opacity: 0; transition: opacity 0.2s, transform 0.2s; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6); }
-.jump.show { opacity: 1; transform: translateX(-50%) scale(1); }
+.jump { min-width: 220px; padding: 6px 16px 8px; text-align: center;
+  background: rgba(20, 12, 8, 0.55); border-radius: 6px; display: none; text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6); }
+.jump.show { display: block; animation: pop 0.2s ease-out; }
+@keyframes pop { from { opacity: 0; transform: scale(0.9); } }
+
+/* fps counter, top right */
+.fps { position: absolute; top: 12px; right: 14px; padding: 3px 9px; font: 600 14px ui-monospace, Menlo, monospace; background: rgba(20, 12, 8, 0.55); border-radius: 4px; opacity: 0.85; }
+.fps.low { color: #ff6b5e; }
 .jump .j-title { font-size: 20px; font-weight: 800; letter-spacing: 3px; color: #ffc20e; }
 .jump .j-len b { font-size: 52px; font-style: italic; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
 .jump .j-len span { font-size: 22px; margin-left: 4px; opacity: 0.7; }

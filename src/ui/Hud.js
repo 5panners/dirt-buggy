@@ -16,13 +16,16 @@ export class Hud {
         <div class="dial"><b id="hSpeed">0</b><span id="hUnit">km/h</span></div>
         <div class="gear" id="hGear">N</div>
       </div>
-      <div class="drift" id="hDrift">
-        <div class="d-angle" id="hDAngle">DRIFT</div>
-        <div class="d-len"><b id="hDLen">0.0</b><span>m</span></div>
-        <div class="d-bar"><div id="hDBar"></div></div>
-        <div class="d-stats" id="hDStats"></div>
+      <div class="topc">
+        <div class="drift" id="hDrift">
+          <div class="d-angle" id="hDAngle">DRIFT</div>
+          <div class="d-len"><b id="hDLen">0.0</b><span>m</span></div>
+          <div class="d-bar"><div id="hDBar"></div></div>
+          <div class="d-stats" id="hDStats"></div>
+        </div>
+        <div class="jump" id="hJump"><div class="j-title" id="hJTitle">JUMP</div><div class="j-len"><b id="hJLen">0.0</b><span>m</span></div><div class="j-stats" id="hJStats"></div></div>
       </div>
-      <div class="jump" id="hJump"><div class="j-title" id="hJTitle">JUMP</div><div class="j-len"><b id="hJLen">0.0</b><span>m</span></div><div class="j-stats" id="hJStats"></div></div>
+      <div class="fps" id="hFps">-- fps</div>
       <div class="race" id="hRace"></div>
       <div class="tower" id="hTower"></div>
       <div class="lights" id="hLights"><i></i><i></i><i></i><i></i><i></i></div>
@@ -139,7 +142,18 @@ export class Hud {
   toggleHelp(on) { this.el.hHelp.classList.toggle('on', on); }
   toast(text, ms = 1500) { this.el.hToast.textContent = text; this.el.hToast.classList.add('on'); this.toastT = ms / 1000; }
 
+  /** frames per second, averaged over half a second */
+  _fps(dt) {
+    this._fN = (this._fN || 0) + 1; this._fT = (this._fT || 0) + dt;
+    if (this._fT < 0.5) return;
+    const f = this._fN / this._fT, e = this.el.hFps;
+    e.textContent = `${Math.round(f)} fps`;
+    e.classList.toggle('low', f < 45);
+    this._fN = 0; this._fT = 0;
+  }
+
   update(dt, v, lap) {
+    this._fps(dt);
     const e = this.el, sp = v.speed * (this.mph ? 2.23694 : 3.6);
     e.hSpeed.textContent = Math.round(sp);
     e.hUnit.textContent = this.mph ? 'mph' : 'km/h';
