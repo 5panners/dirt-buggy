@@ -1,0 +1,11 @@
+{
+  "name": "dirt-buggy",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Dirt Buggy: the Rascal XR off-road buggy on a 1 km dirt oval (Three.js, no build step)",
+  "scripts": {
+    "start": "node tools/serve.js 8105",
+    "test": "node tools/lap-test.mjs"
+  }
+}

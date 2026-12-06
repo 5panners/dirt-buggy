@@ -1,0 +1,250 @@
+import * as THREE from 'three';
+import { SURFACES, SURF } from '../world/Surfaces.js';
+import { valueNoise } from '../world/noise.js';
+
+/** a tiling greyscale noise texture used as surface detail */
+function noiseTexture(size = 256, contrast = 0.3, base = 0.88) {
+  const c = document.createElement('canvas'); c.width = c.height = size;
+  const ctx = c.getContext('2d'), img = ctx.createImageData(size, size);
+  for (let i = 0; i < size * size; i++) {
+    const v = Math.max(0, Math.min(255, (base + (Math.random() - 0.5) * contrast) * 255));
+    img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = v; img.data[i * 4 + 3] = 255;
+  }
+  ctx.putImageData(img, 0, 0);
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return t;
+}
+
+function canvasTexture(w, h, draw) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  draw(c.getContext('2d'), w, h);
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  return t;
+}
+
+/**
+ * Everything static you see at the oval: sky, the ground (coloured by surface), the walls and
+ * catch fence, the start/finish line and gantry, a grandstand, light towers and trees.
+ */
+export class TrackView {
+  constructor(world, scene) {
+    this.world = world; this.scene = scene;
+    this._sky();
+    this._ground();
+    this._walls();
+    this._startLine();
+    this._grandstand();
+    this._lightsAndTrees();
+  }
+
+  _sky() {
+    const sky = this.world.map.sky;
+    const geo = new THREE.SphereGeometry(3000, 32, 16);
+    const mat = new THREE.ShaderMaterial({
+      side: THREE.BackSide, depthWrite: false, fog: false,
+      uniforms: { top: { value: new THREE.Color(sky.top) }, bottom: { value: new THREE.Color(sky.bottom) } },
+      vertexShader: 'varying vec3 vP; void main(){ vP = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+      fragmentShader: 'uniform vec3 top; uniform vec3 bottom; varying vec3 vP; void main(){ float t = clamp(vP.y * 2.2, 0.0, 1.0); gl_FragColor = vec4(mix(bottom, top, pow(t, 0.7)), 1.0); }',
+    });
+    this.sky = new THREE.Mesh(geo, mat); this.sky.renderOrder = -1;
+    this.scene.add(this.sky);
+  }
+
+  _ground() {
+    const w = this.world, n = w.n, half = w.half, res = w.res;
+    const geo = new THREE.BufferGeometry();
+    const pos = new Float32Array(n * n * 3), col = new Float32Array(n * n * 3), uv = new Float32Array(n * n * 2);
+    const tmp = new THREE.Color();
+    for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
+      const k = j * n + i, x = i * res - half, z = j * res - half;
+      pos[k * 3] = x; pos[k * 3 + 1] = w.height[k]; pos[k * 3 + 2] = z;
+      uv[k * 2] = x / 6; uv[k * 2 + 1] = z / 6;
+      const sid = w.surface[k], c = SURFACES[sid].color;
+      let r = c[0], g = c[1], b = c[2];
+      const nz = valueNoise(x * 0.08, z * 0.08) * 0.5 + valueNoise(x * 0.3, z * 0.3) * 0.25;
+      if (sid === SURF.Dirt) {
+        // red clay: darker, packed racing groove near the inside, looser lighter cushion up by the wall
+        const idx = w.trackIdx[k], s = w.track[idx], lat = w.trackLat[k];
+        const groove = Math.exp(-(((lat + s.w * 0.12) / (s.w * 0.22)) ** 2));
+        const cushion = Math.max(0, Math.min(1, (lat - s.w * 0.3) / (s.w * 0.25)));
+        r = 0.52; g = 0.30; b = 0.18;
+        const f = 1 - 0.22 * groove + 0.12 * cushion + nz * 0.25;
+        r *= f; g *= f; b *= f * 0.98;
+      } else if (sid === SURF.Grass) {
+        const f = 1 + nz * 0.35;
+        tmp.setRGB(0.26 * f, 0.43 * f, 0.17 * f); r = tmp.r; g = tmp.g; b = tmp.b;
+      }
+      col[k * 3] = r; col[k * 3 + 1] = g; col[k * 3 + 2] = b;
+    }
+    const idx = new Uint32Array((n - 1) * (n - 1) * 6);
+    let q = 0;
+    for (let j = 0; j < n - 1; j++) for (let i = 0; i < n - 1; i++) {
+      const a = j * n + i, b = a + 1, c = a + n, d = c + 1;
+      idx[q++] = a; idx[q++] = c; idx[q++] = b; idx[q++] = b; idx[q++] = c; idx[q++] = d;
+    }
+    geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.BufferAttribute(col, 3));
+    geo.setAttribute('uv', new THREE.BufferAttribute(uv, 2));
+    geo.setIndex(new THREE.BufferAttribute(idx, 1));
+    geo.computeVertexNormals();
+    const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, metalness: 0, map: noiseTexture() });
+    const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true;
+    this.scene.add(mesh);
+    // a wide flat plain out to the horizon so the world doesn't end at the edge of the heightfield
+    const plain = new THREE.Mesh(new THREE.RingGeometry(half * 0.95, 2800, 64, 1), new THREE.MeshStandardMaterial({ color: 0x3e6427, roughness: 1 }));
+    plain.rotation.x = -Math.PI / 2; plain.position.y = -0.6;
+    this.scene.add(plain);
+  }
+
+  _walls() {
+    const walls = this.world.walls, dummy = new THREE.Object3D();
+    const concrete = walls.filter((w) => w.style === 'concrete'), tyres = walls.filter((w) => w.style === 'tyrewall');
+    // concrete outer wall, painted with a sponsor-free red band along the top
+    const wallTex = canvasTexture(64, 64, (g, W, H) => { g.fillStyle = '#e8e6e0'; g.fillRect(0, 0, W, H); g.fillStyle = '#c1272d'; g.fillRect(0, 0, W, H * 0.22); g.fillStyle = 'rgba(0,0,0,0.08)'; g.fillRect(W - 2, 0, 2, H); });
+    const wallMesh = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ map: wallTex, roughness: 0.85 }), concrete.length);
+    concrete.forEach((w, i) => {
+      dummy.position.set((w.ax + w.bx) / 2, w.base + w.height / 2 - 0.3, (w.az + w.bz) / 2);
+      dummy.rotation.set(0, Math.atan2(w.dx, w.dz), 0);
+      dummy.scale.set(w.t, w.height + 0.6, w.len + 0.05);
+      dummy.updateMatrix(); wallMesh.setMatrixAt(i, dummy.matrix);
+    });
+    wallMesh.castShadow = wallMesh.receiveShadow = true;
+    this.scene.add(wallMesh);
+
+    // catch fence above the outer wall: posts plus a see-through mesh panel
+    const fenceTop = 4.2, posts = [];
+    let acc = 0;
+    for (const w of concrete) { acc += w.len; if (acc > 6) { acc = 0; posts.push(w); } }
+    const postMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.05, 1, 6), new THREE.MeshStandardMaterial({ color: 0x8a8f96, metalness: 0.6, roughness: 0.4 }), posts.length);
+    posts.forEach((w, i) => {
+      dummy.position.set(w.bx, w.top + fenceTop / 2, w.bz); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, fenceTop, 1);
+      dummy.updateMatrix(); postMesh.setMatrixAt(i, dummy.matrix);
+    });
+    this.scene.add(postMesh);
+    const meshTex = canvasTexture(32, 32, (g, W, H) => {
+      g.clearRect(0, 0, W, H); g.strokeStyle = 'rgba(200,205,210,0.9)'; g.lineWidth = 1.5;
+      g.beginPath(); g.moveTo(0, 0); g.lineTo(W, H); g.moveTo(W, 0); g.lineTo(0, H); g.stroke();
+    });
+    meshTex.wrapS = meshTex.wrapT = THREE.RepeatWrapping;
+    const fpos = [], fuv = [];
+    let u = 0;
+    for (const w of concrete) {
+      const y0 = w.top, y1 = w.top + fenceTop, u1 = u + w.len / 0.25;
+      fpos.push(w.ax, y0, w.az, w.bx, y0, w.bz, w.bx, y1, w.bz, w.ax, y0, w.az, w.bx, y1, w.bz, w.ax, y1, w.az);
+      fuv.push(u, 0, u1, 0, u1, fenceTop / 0.25, u, 0, u1, fenceTop / 0.25, u, fenceTop / 0.25);
+      u = u1;
+    }
+    const fg = new THREE.BufferGeometry();
+    fg.setAttribute('position', new THREE.Float32BufferAttribute(fpos, 3)); fg.setAttribute('uv', new THREE.Float32BufferAttribute(fuv, 2));
+    this.scene.add(new THREE.Mesh(fg, new THREE.MeshBasicMaterial({ map: meshTex, transparent: true, side: THREE.DoubleSide, depthWrite: false, opacity: 0.8 })));
+
+    // infield tyre wall: stacks of three tyres, every other stack painted white
+    const stacks = [];
+    for (const w of tyres) for (let d = 0; d < w.len; d += 0.75) stacks.push([w.ax + w.dx * d / w.len, w.base, w.az + w.dz * d / w.len]);
+    const tyreGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.27, 14);
+    const black = new THREE.InstancedMesh(tyreGeo, new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9 }), stacks.length * 3);
+    let b = 0;
+    stacks.forEach(([x, y, z], i) => {
+      for (let l = 0; l < 3; l++) {
+        dummy.position.set(x, y + 0.14 + l * 0.28, z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
+        black.setMatrixAt(b, dummy.matrix);
+        black.setColorAt(b, new THREE.Color(Math.floor(i / 4) % 2 ? 0xf2f2f2 : 0x1b1b1b));
+        b++;
+      }
+    });
+    black.castShadow = true; black.receiveShadow = true;
+    this.scene.add(black);
+  }
+
+  _startLine() {
+    const w = this.world, s = w.track[0], hw = s.w / 2;
+    // checkered strip draped over the (banked, flat on the straight) clay
+    const tex = canvasTexture(256, 32, (g, W, H) => { for (let i = 0; i < 32; i++) for (let j = 0; j < 4; j++) { g.fillStyle = (i + j) % 2 ? '#111' : '#f4f4f4'; g.fillRect(i * W / 32, j * H / 4, W / 32, H / 4); } });
+    const geo = new THREE.PlaneGeometry(s.w, 1.6, 32, 1);
+    const p = geo.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const lat = -p.getX(i), along = p.getY(i);
+      const x = s.x + s.rx * lat + s.tx * along, z = s.z + s.rz * lat + s.tz * along;
+      p.setXYZ(i, x, w.heightAt(x, z) + 0.03, z);
+    }
+    geo.computeVertexNormals();
+    const line = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ map: tex, roughness: 0.9, polygonOffset: true, polygonOffsetFactor: -2 }));
+    line.receiveShadow = true;
+    this.scene.add(line);
+    // gantry over the line
+    const steel = new THREE.MeshStandardMaterial({ color: 0x30343a, metalness: 0.5, roughness: 0.5 });
+    const g = new THREE.Group(), span = s.w + 7, hgt = 7;
+    for (const side of [-1, 1]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.35, hgt, 0.35), steel); leg.position.set(side * span / 2, hgt / 2, 0); leg.castShadow = true; g.add(leg); }
+    const banner = canvasTexture(1024, 128, (c, W, H) => {
+      c.fillStyle = '#c1272d'; c.fillRect(0, 0, W, H); c.fillStyle = '#ffc20e'; c.fillRect(0, H - 14, W, 14);
+      c.fillStyle = '#fff'; c.font = 'italic 800 84px "Barlow Condensed", system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('RED CLAY OVAL · START / FINISH', W / 2, H / 2 - 4);
+    });
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(span, 1.3, 0.3), [steel, steel, steel, steel, new THREE.MeshStandardMaterial({ map: banner }), new THREE.MeshStandardMaterial({ map: banner })]);
+    beam.position.y = hgt - 0.65; beam.castShadow = true; g.add(beam);
+    g.position.set(s.x, w.heightAt(s.x, s.z), s.z);
+    g.rotation.y = Math.atan2(s.rx, s.rz) + Math.PI / 2;
+    this.scene.add(g);
+  }
+
+  _grandstand() {
+    // along the outside of the main straight (x < -R), facing the track
+    const w = this.world, x0 = -60 - w.trackWidth / 2 - w.map.outerWall - 8, len = 160;
+    const g = new THREE.Group();
+    const concrete = new THREE.MeshStandardMaterial({ color: 0xb9b6ae, roughness: 0.9 });
+    const seatCols = [0xc1272d, 0xf2f2f2, 0x1f4e9c];
+    const crowdGeo = new THREE.BoxGeometry(0.45, 0.9, 0.35), crowd = [];
+    for (let r = 0; r < 12; r++) {
+      const step = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.5 + r * 0.5, len), concrete);
+      step.position.set(-r * 1.0, (0.5 + r * 0.5) / 2, 0); step.castShadow = step.receiveShadow = true; g.add(step);
+      for (let z = -len / 2 + 1; z < len / 2; z += 0.6) if (Math.random() < 0.55) crowd.push([-r * 1.0, 0.5 + r * 0.5 + 0.45, z + (Math.random() - 0.5) * 0.2]);
+    }
+    const people = new THREE.InstancedMesh(crowdGeo, new THREE.MeshStandardMaterial({ roughness: 0.8 }), crowd.length);
+    const d = new THREE.Object3D(), c = new THREE.Color();
+    crowd.forEach((p, i) => {
+      d.position.set(...p); d.updateMatrix(); people.setMatrixAt(i, d.matrix);
+      c.setHSL(Math.random(), 0.5 + Math.random() * 0.4, 0.35 + Math.random() * 0.35);
+      if (Math.random() < 0.3) c.setHex(seatCols[(Math.random() * 3) | 0]);
+      people.setColorAt(i, c);
+    });
+    g.add(people);
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(15, 0.3, len + 4), new THREE.MeshStandardMaterial({ color: 0xdedede, roughness: 0.6, metalness: 0.2 }));
+    roof.position.set(-5.5, 10.5, 0); roof.castShadow = true; g.add(roof);
+    for (let z = -len / 2; z <= len / 2; z += 20) { const col = new THREE.Mesh(new THREE.BoxGeometry(0.4, 10.5, 0.4), concrete); col.position.set(-11.5, 5.25, z); col.castShadow = true; g.add(col); }
+    g.position.set(x0, w.heightAt(x0, 0) - 0.2, 0);
+    this.scene.add(g);
+  }
+
+  _lightsAndTrees() {
+    const w = this.world, M = w.track.length;
+    const steel = new THREE.MeshStandardMaterial({ color: 0x8a8f96, metalness: 0.6, roughness: 0.45 });
+    const lamp = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff3cc, emissiveIntensity: 0.6 });
+    for (let k = 0; k < 8; k++) {
+      const s = w.track[Math.round((k + 0.5) * M / 8) % M], off = s.w / 2 + w.map.outerWall + 10;
+      const x = s.x + s.rx * off, z = s.z + s.rz * off, y = w.heightAt(x, z);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.4, 26, 8), steel); pole.position.set(x, y + 13, z); pole.castShadow = true;
+      const head = new THREE.Mesh(new THREE.BoxGeometry(4, 2, 0.6), lamp); head.position.set(x, y + 26, z); head.lookAt(s.x, y + 10, s.z);
+      this.scene.add(pole, head);
+    }
+    // trees round the outside, beyond the fence; a few in the infield
+    const trunks = [], crowns = [];
+    const ok = (x, z) => { const info = w.trackInfo(x, z); return Math.abs(x) < w.half - 4 && Math.abs(z) < w.half - 4 && (info.index < 0 || info.dist > w.track[info.index].w / 2 + 14) && !(x < -70 && x > -100 && Math.abs(z) < 90); };
+    let tries = 0;
+    while (trunks.length < 260 && tries++ < 5000) {
+      const x = (Math.random() - 0.5) * w.size * 0.98, z = (Math.random() - 0.5) * w.size * 0.98;
+      const inside = Math.abs(x) < 40 && Math.abs(z) < 150;
+      if (!ok(x, z) || (inside && Math.random() < 0.85)) continue;
+      const y = w.heightAt(x, z), hgt = 6 + Math.random() * 7;
+      trunks.push([x, y, z, hgt]); crowns.push([x, y + hgt, z, 2.2 + Math.random() * 1.8]);
+    }
+    const d = new THREE.Object3D(), c = new THREE.Color();
+    const tm = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18, 0.28, 1, 6), new THREE.MeshStandardMaterial({ color: 0x5a4030, roughness: 1 }), trunks.length);
+    const cm = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: true }), crowns.length);
+    trunks.forEach(([x, y, z, h], i) => { d.position.set(x, y + h / 2, z); d.scale.set(1, h, 1); d.rotation.set(0, 0, 0); d.updateMatrix(); tm.setMatrixAt(i, d.matrix); });
+    crowns.forEach(([x, y, z, r], i) => {
+      d.position.set(x, y, z); d.scale.set(r, r * 1.35, r); d.rotation.set(0, Math.random() * 6, 0); d.updateMatrix(); cm.setMatrixAt(i, d.matrix);
+      c.setHSL(0.24 + Math.random() * 0.08, 0.45, 0.2 + Math.random() * 0.1); cm.setColorAt(i, c);
+    });
+    tm.castShadow = cm.castShadow = true;
+    this.scene.add(tm, cm);
+  }
+}

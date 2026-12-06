@@ -1,0 +1,36 @@
+# Dirt Buggy
+
+The Rascal XR off-road buggy on **Red Clay Oval**, a 1 km dirt oval. Plain Three.js r160 from a CDN, no build step.
+
+```bash
+npm start          # http://localhost:8105
+npm test           # headless: a pursuit driver laps the oval (~35.5 s laps)
+```
+
+## Controls
+
+W / ↑ throttle · S / ↓ brake and reverse · A D / ← → steer · Space handbrake · C camera · B look back ·
+R reset onto the track · F next spawn point · G auto/manual gearbox · E / Q shift · U km/h / mph · M sound · H help.
+Gamepads work too (same default mapping as the Vehicle Sim).
+
+## Where it comes from
+
+The physics and the buggy are copied from the Vehicle Sim (`../Vehicle Sim`), not linked, so this app stands alone:
+
+| Here | From the Vehicle Sim |
+| --- | --- |
+| `src/physics/*` | unchanged (600 Hz fixed step) |
+| `src/vehicles/presets.js` | `BASE`/`makeVehicle` plus the Rascal XR Buggy only |
+| `src/world/World.js`, `Surfaces.js`, `noise.js` | unchanged apart from the default map |
+| `src/render/CarView.js`, `CameraRig.js`, `Effects.js`, `Roost.js`, `Ruts.js`, `Exhaust.js`, `batch.js`, `lighting.js` | unchanged (no Follow camera) |
+| `src/input/InputManager.js`, `src/audio/VehicleAudio.js`, `src/game/LapTimer.js` | unchanged apart from storage keys (`dirtBuggy.*`) |
+
+New for Dirt Buggy: `src/world/oval.js` (the track), `src/render/TrackView.js` (ground, walls, fence, gantry, grandstand,
+lights, trees), `src/ui/Hud.js`, `src/main.js`.
+
+## The track
+
+A stadium oval run anticlockwise: two 311.5 m straights and two 60 m-radius bends, 1000 m on the centreline, 16 m wide.
+The bends are banked at 10°, the straights flat. The whole racing surface is `Dirt` (friction 0.68, the Rascal's knobbly
+tyres get ×1.4 on it). A concrete wall with a catch fence runs round the outside, a tyre wall round the infield. Laps are
+timed from the start/finish gantry; leaving the track by more than 45 m invalidates the lap.
