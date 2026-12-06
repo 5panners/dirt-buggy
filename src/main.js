@@ -130,7 +130,8 @@ class App {
     const now = performance.now(), dt = Math.min(0.1, (now - this.last) / 1000); this.last = now;
     const inp = this.input, v = this.vehicle;
     inp.update(dt);
-    if (!this.started && Object.values(inp.pressed).some(Boolean)) this._start();
+    // any controller button starts (A is the handbrake, an analog control, so it never shows up in inp.pressed)
+    if (!this.started && (Object.values(inp.pressed).some(Boolean) || inp.gamepads().some((g) => g.buttons.some((b) => b.pressed)))) this._start();
     const paused = !this.started;
     this.audio.setPaused(paused);
     if (!paused) {
