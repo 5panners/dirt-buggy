@@ -80,11 +80,11 @@ const TIRE_KNOBBLY = {
 // Added last so the other vehicles keep their places in the list (online play identifies a vehicle by it).
 PRESETS.push(makeVehicle({
   name: 'Rascal XR Buggy',
-  description: 'Rear-engined, rear-drive off-road buggy: 620 kg with driver, ~125 hp, 5-speed, long-travel coil-overs and knobbly tyres. Soaks up ruts, whoops and jumps, and slides happily on dirt, gravel and sand. No assists.',
+  description: 'Rear-engined, rear-drive off-road buggy: 525 kg with driver, ~185 hp, 5-speed, long-travel coil-overs and knobbly tyres. Soaks up ruts, whoops and jumps, and slides happily on dirt, gravel and sand. No assists.',
   color: 0xd71920, accent: 0xffc20e, style: 'buggy', raceNumber: '4',
   view: { hood: [0.6, 0.2] },
   body: {
-    mass: 620, cgHeight: 0.56, weightDistFront: 0.4, groundClearance: 0.26,
+    mass: 525, cgHeight: 0.56, weightDistFront: 0.4, groundClearance: 0.26,
     dimensions: { width: 1.86, height: 1.28, length: 3.5 },
     inertiaScale: { x: 0.75, y: 0.75, z: 0.8 }, bodyFriction: 0.45,
   },
@@ -101,11 +101,12 @@ PRESETS.push(makeVehicle({
     rear: { ...TIRE_KNOBBLY, nominalLoad: 1850, peakFrictionX: 1.12, peakFrictionY: 0.97, peakSlipAngle: 9.5, relaxationLengthY: 0.34, surfaceGrip: { ...LOOSE_GRIP, Grass: 1.8 } },
   },
   engine: {
-    torqueCurve: [[1000, 105], [2500, 150], [4000, 172], [5200, 168], [6000, 150], [6800, 125], [7200, 105]],
+    // Dirt Buggy tune: 1.5x the Vehicle Sim curve (peak ~258 Nm)
+    torqueCurve: [[1000, 105], [2500, 150], [4000, 172], [5200, 168], [6000, 150], [6800, 125], [7200, 105]].map(([rpm, t]) => [rpm, t * 1.5]),
     idleRPM: 1000, redlineRPM: 6800, limiterRPM: 7100, limiterCutTime: 0.05,
-    inertia: 0.11, engineBrakingTorque: 35, throttleResponse: 16, cylinders: 4,
+    inertia: 0.1, engineBrakingTorque: 35, throttleResponse: 16, cylinders: 4,
   },
-  transmission: { gearRatios: [3.1, 2.15, 1.65, 1.32, 1.1], reverseRatio: -3.0, finalDrive: 5.1, shiftTime: 0.1, clutchMaxTorque: 380, efficiency: 0.9, autoShiftUpRPM: 6600, autoShiftDownRPM: 3600 },
+  transmission: { gearRatios: [3.1, 2.15, 1.65, 1.32, 1.1], reverseRatio: -3.0, finalDrive: 5.4, shiftTime: 0.1, clutchMaxTorque: 380, efficiency: 0.9, autoShiftUpRPM: 6600, autoShiftDownRPM: 3600 },
   drivetrain: { layout: 'RWD', rearDiff: { type: 'lsd', preload: 70, powerLock: 0.6, coastLock: 0.25 } },
   brakes: { maxTorque: 2300, bias: 0.56, handbrakeTorque: 1400 },
   steering: { maxAngle: 70, ackermann: 0.7, steerSpeed: 5.0, speedSensitivity: 0.5, countersteerAssist: 0.45 },

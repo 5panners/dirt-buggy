@@ -4,7 +4,7 @@ The Rascal XR off-road buggy on **Red Clay Oval**, a 1 km dirt oval. Plain Three
 
 ```bash
 npm start          # http://localhost:8105
-npm test           # headless: a pursuit driver laps the oval (~36.8 s laps; reports the hump airtime)
+npm test           # headless: a pursuit driver laps the oval (~33 s laps; reports the hump airtime)
 ```
 
 ## Controls
