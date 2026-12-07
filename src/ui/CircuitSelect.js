@@ -97,7 +97,7 @@ export class CircuitSelect {
         <div class="stats">
           <span><b>${m.length >= 1000 ? (m.length / 1000).toFixed(1) + ' km' : m.length + ' m'}</b>length</span>
           ${m.stat ? `<span><b>${m.stat.value}</b>${m.stat.label}</span>` : m.climb ? `<span><b>${m.climb} m</b>climb</span>` : `<span><b>${m.bankDeg}°</b>banking</span>`}
-          <span><b>${m.surfaceName}</b>${humps}</span>
+          <span><b>${m.surfaceName}</b>${m.surfaceNote ?? humps}</span>
           <span><b>${best ? LapTimer.fmt(best) : '–'}</b>best lap</span>
         </div>
       </button>`;
