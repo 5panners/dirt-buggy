@@ -24,6 +24,7 @@ export class RacePanel {
         { label: 'Laps', get: () => String(app.raceSettings.laps), step: (d) => { const s = app.raceSettings, i = Math.max(0, LAP_CHOICES.indexOf(s.laps)); app.raceSettings = { ...s, laps: LAP_CHOICES[clamp(i + d, 0, LAP_CHOICES.length - 1)] }; } },
         { id: 'start', button: true, label: () => (app.race ? 'Restart race' : 'Start race'), act: () => { this.close(); app.startRace(); } },
         { id: 'end', button: true, label: () => 'End race', act: () => { this.close(); app.endRace(); }, hidden: () => !app.race },
+        { id: 'circuit', button: true, label: () => `Change circuit (now: ${app.world.map.name})`, act: () => app.changeCircuit() },
       ],
       graphics: [
         { label: 'Time of day', get: () => gfx().hourText, step: (d) => gfx().set('hour', ((Math.round(gfx().s.hour * 2) / 2 + d * 0.5) % 24 + 24) % 24), bar: () => gfx().s.hour / 24, sky: true },
@@ -88,7 +89,7 @@ export class RacePanel {
     this.sel = Math.min(this.sel, rows.length);
     const race = app.race;
     const hint = this.tab === 'race'
-      ? (race ? `Racing now: ${race.bots.length} bot${race.bots.length === 1 ? '' : 's'}, ${race.laps} laps. Changes apply when you start or restart.` : 'Set up a race on the Red Clay Oval. Every bot drives a Rascal with your setup; you start at the back.')
+      ? (race ? `Racing now: ${race.bots.length} bot${race.bots.length === 1 ? '' : 's'}, ${race.laps} laps. Changes apply when you start or restart.` : `Set up a race on ${app.world.map.name}. Every bot drives a Rascal with your setup; you start at the back.`)
       : 'Changes show straight away and are kept in this browser. Resolution Auto lowers it when the frame rate drops.';
     this.root.innerHTML = `<div class="rp">
       <div class="rp-tabs ${this.sel === 0 ? 'sel' : ''}" data-i="0">${TABS.map(([id, name]) => `<button class="tab ${id === this.tab ? 'on' : ''}" data-tab="${id}">${name}</button>`).join('')}</div>

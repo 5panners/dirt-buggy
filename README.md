@@ -1,11 +1,27 @@
 # Dirt Buggy
 
-The Rascal XR off-road buggy on **Red Clay Oval**, a 1 km dirt oval. Plain Three.js r160 from a CDN, no build step.
+The Rascal XR off-road buggy on three dirt ovals, picked from cards on the opening screen. Plain Three.js r160 from a CDN, no build step.
 
 ```bash
 npm start          # http://localhost:8105
 npm test           # headless: a pursuit driver laps the oval (~33 s laps; reports the hump airtime)
+node tools/lap-test.mjs dustbowl   # or flats: the same on another circuit
 ```
+
+## Circuits
+
+The opening screen shows a card per circuit: its outline (all drawn to the same scale), length, banking, surface,
+humps and your best valid lap there (`dirtBuggy.best.<id>`). Click one, or ← → and Enter, or d-pad / stick and A;
+the last one you picked is preselected. **Esc > Race > Change circuit** comes back to the cards.
+
+| Circuit | Length | Bends | Surface | Humps |
+| --- | --- | --- | --- | --- |
+| Red Clay Oval | 1000 m, 311.5 m straights | 60 m radius, 10° | Dirt | one, 0.9 m, mid back straight |
+| Dust Bowl | 600 m bullring, 187 m straights | 36 m radius, 18° | Gravel | none |
+| Thunder Flats | 1600 m speedway, 501 m straights | 95 m radius, 6° | Dirt | two, 0.9 m, on the back straight |
+
+All three come from `makeOval` in `src/world/oval.js` (listed in `src/world/circuits.js`); the scenery in
+`TrackView.js` (grandstand, gantry banner, lights, trees) follows each one's size and name.
 
 ## Controls
 
@@ -45,7 +61,7 @@ The physics and the buggy are copied from the Vehicle Sim (`../Vehicle Sim`), no
 | `src/render/CarView.js`, `CameraRig.js`, `Effects.js`, `Roost.js`, `Ruts.js`, `Exhaust.js`, `batch.js`, `lighting.js` | unchanged (no Follow camera) |
 | `src/input/InputManager.js`, `src/audio/VehicleAudio.js`, `src/game/LapTimer.js` | unchanged apart from storage keys (`dirtBuggy.*`) |
 
-New for Dirt Buggy: `src/world/oval.js` (the track), `src/render/TrackView.js` (ground, walls, fence, gantry, grandstand,
+New for Dirt Buggy: `src/world/oval.js` and `circuits.js` (the tracks), `src/ui/CircuitSelect.js` (the cards), `src/render/TrackView.js` (ground, walls, fence, gantry, grandstand,
 lights, trees), `src/ui/Hud.js`, `src/ui/DevPanel.js`, `src/game/Race.js`, `src/ui/RacePanel.js`, `src/main.js`.
 Also copied: `src/game/BotDriver.js` (storage key changed, no offline calibration) and `src/game/RaceStart.js` (grid and lights).
 

@@ -19,6 +19,7 @@ import { RacePanel, MAX_BOTS } from './ui/RacePanel.js';
 import { Race } from './game/Race.js';
 import { StartLights } from './game/RaceStart.js';
 import { BOT_SKILLS } from './game/BotDriver.js';
+import { CircuitSelect, bestLapKey } from './ui/CircuitSelect.js';
 
 const PHYSICS_HZ = 600;          // fixed physics rate, as in the Vehicle Sim: stiff tyres and suspension stay stable
 const DT = 1 / PHYSICS_HZ;
@@ -26,11 +27,17 @@ const MAX_STEPS_PER_FRAME = 60;
 
 class App {
   constructor() {
-    document.getElementById('loadStatus').textContent = 'Grading the clay…';
-    setTimeout(() => this.init(), 30);
+    // the opening screen: pick a circuit, then the world is built for it (Esc > Change circuit comes back here)
+    this.select = new CircuitSelect(document.getElementById('loading'), (map) => {
+      document.getElementById('loadStatus').textContent = `Grading ${map.name}…`;
+      setTimeout(() => this.init(map), 30);
+    });
   }
 
-  init() {
+  /** back to the circuit cards (a fresh page, so the old world's memory is all freed) */
+  changeCircuit() { location.reload(); }
+
+  init(map) {
     // ---- renderer / scene
     const renderer = this.renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     this.maxPR = Math.min(devicePixelRatio, 2); this.minPR = Math.max(0.6, this.maxPR * 0.5); this.pr = this.maxPR;
@@ -45,7 +52,7 @@ class App {
     addEventListener('resize', () => { this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
 
     // ---- world
-    this.world = new World();
+    this.world = new World(map);
     const sky = this.world.map.sky;
     scene.fog = new THREE.Fog(sky.fog, sky.fogNear, sky.fogFar);
     this.hemi = new THREE.HemisphereLight(0xe3f0ff, 0x5a4a30, 1.0); scene.add(this.hemi);
@@ -77,7 +84,7 @@ class App {
     this.vehicle.directSteer = g.steeringMode === 'wheel';
     this.vehicle.steerSensitivity = g.steerSensitivity;
     this.audio = new VehicleAudio();
-    this.hud = new Hud(document.getElementById('hud'));
+    this.hud = new Hud(document.getElementById('hud'), map);
     this.dev = new DevPanel(document.getElementById('dev'), this);
     this.gfx = new Graphics(this);                       // time of day, sun and moon, shadows, resolution (Esc > Graphics)
     this.racePanel = new RacePanel(document.getElementById('racePanel'), this);
@@ -86,8 +93,6 @@ class App {
     this.spawn(this.spawnNames[0], true);
     this._keys();
 
-    document.getElementById('loading').classList.add('ready');
-    document.getElementById('loadStatus').textContent = 'Click, press a key or a controller button to start';
     this.started = false;
     this._start = () => {
       if (this.started) return;
@@ -95,9 +100,9 @@ class App {
       document.getElementById('loading').remove();
       this.hud.toast(this.dev.tweaked ? 'Developer tweaks loaded (Tab to see them)' : 'Esc: set up a race · H for controls', 3500);
     };
-    addEventListener('pointerdown', this._start); addEventListener('keydown', this._start);
     this.acc = 0; this.last = performance.now();
     renderer.setAnimationLoop(() => this.frame());
+    this._start();                                      // the card pick was the go
   }
 
   /**
@@ -117,6 +122,12 @@ class App {
     else if (fps > a.top * 0.93 && pr < this.maxPR && a.cool <= 0) { if ((a.good += 1) >= 5) { pr = Math.min(this.maxPR, pr * 1.1); a.good = 0; a.raised = true; } }
     else { a.good = 0; a.raised = false; }
     if (Math.abs(pr - this.pr) > 1e-3) { this.pr = pr; this.renderer.setPixelRatio(pr); this.hud.renderScale = pr / this.maxPR; }
+  }
+
+  /** a new best valid lap on this circuit is kept for its card */
+  _saveBest() {
+    const l = this.lap.last; if (!l?.valid) return;
+    try { const k = bestLapKey(this.world.map.id), old = +localStorage.getItem(k) || Infinity; if (l.time < old) localStorage.setItem(k, l.time.toFixed(3)); } catch { /* ignore */ }
   }
 
   currentYaw() { const f = this.vehicle.body.localDir(new Vec3(0, 0, 1), new Vec3()); return Math.atan2(f.x, f.z); }
@@ -243,7 +254,7 @@ class App {
       if (v.body.position.y < -30) this.spawn(this.spawnNames[0]);
       const ev = this.lap.update(dt, v.body.position.x, v.body.position.z);
       if (ev === 'start') this.hud.toast('Clock running', 1000);
-      else if (ev === 'lap') this.hud.toast(`Lap ${LapTimer.fmt(this.lap.last.time)}${this.lap.last.valid ? (this.lap.last.best ? ' · BEST' : '') : ' · invalid'}`, 3000);
+      else if (ev === 'lap') this._saveBest(), this.hud.toast(`Lap ${LapTimer.fmt(this.lap.last.time)}${this.lap.last.valid ? (this.lap.last.best ? ' · BEST' : '') : ' · invalid'}`, 3000);
       else if (ev === 'invalid') this.hud.toast('Off the track: lap invalidated', 1500);
       if (v.telemetry.impact > 1.5) this.audio.thump(Math.min(1, v.telemetry.impact / 12));
     }

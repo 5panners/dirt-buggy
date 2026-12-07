@@ -2,10 +2,10 @@ import { LapTimer } from '../game/LapTimer.js';
 
 /** Speed, gear and revs bottom right, lap times top left, toasts in the middle, a help card on H. */
 export class Hud {
-  constructor(root) {
+  constructor(root, map) {
     root.innerHTML = `
       <div class="laps">
-        <div class="track">RED CLAY OVAL · 1.00 km</div>
+        <div class="track">${(map?.name ?? 'Red Clay Oval').toUpperCase()} · ${((map?.length ?? 1000) / 1000).toFixed(2)} km</div>
         <div class="row"><span>Lap</span><b id="hLap">–</b></div>
         <div class="row big"><span>Time</span><b id="hTime">--:--.---</b></div>
         <div class="row"><span>Last</span><b id="hLast">--:--.---</b></div>

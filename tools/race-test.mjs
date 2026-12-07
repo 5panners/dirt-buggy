@@ -1,13 +1,14 @@
-// Headless race: 10 bots plus a bot in your car, 3 laps of the oval. Reports pace, resets, contact and step cost.
-//   node tools/race-test.mjs [skill 0-3]
+// Headless race: 10 bots plus a bot in your car, 3 laps of a circuit. Reports pace, resets, contact and step cost.
+//   node tools/race-test.mjs [skill 0-3] [circuit id: oval | dustbowl | flats]
 import { World } from '../src/world/World.js';
+import { circuitById } from '../src/world/circuits.js';
 import { Vehicle } from '../src/physics/Vehicle.js';
 import { PRESETS } from '../src/vehicles/presets.js';
 import { Race } from '../src/game/Race.js';
 import { BotDriver, BOT_SKILLS } from '../src/game/BotDriver.js';
 import { LapTimer } from '../src/game/LapTimer.js';
 
-const DT = 1 / 600, world = new World(), skill = +(process.argv[2] ?? 2);
+const DT = 1 / 600, world = new World(circuitById(process.argv[3] ?? 'oval')), skill = +(process.argv[2] ?? 2);
 const me = new Vehicle(structuredClone(PRESETS[0]), world);
 const race = new Race(world, me, { skill, laps: 3 });
 const slot = race.start();

@@ -194,7 +194,7 @@ export class TrackView {
     for (const side of [-1, 1]) { const leg = new THREE.Mesh(new THREE.BoxGeometry(0.35, hgt, 0.35), steel); leg.position.set(side * span / 2, hgt / 2, 0); leg.castShadow = true; g.add(leg); }
     const banner = canvasTexture(1024, 128, (c, W, H) => {
       c.fillStyle = '#c1272d'; c.fillRect(0, 0, W, H); c.fillStyle = '#ffc20e'; c.fillRect(0, H - 14, W, 14);
-      c.fillStyle = '#fff'; c.font = 'italic 800 84px "Barlow Condensed", system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('RED CLAY OVAL · START / FINISH', W / 2, H / 2 - 4);
+      c.fillStyle = '#fff'; c.font = 'italic 800 84px "Barlow Condensed", system-ui, sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(`${this.world.map.name.toUpperCase()} · START / FINISH`, W / 2, H / 2 - 4);
     });
     const beam = new THREE.Mesh(new THREE.BoxGeometry(span, 1.3, 0.3), [steel, steel, steel, steel, new THREE.MeshStandardMaterial({ map: banner }), new THREE.MeshStandardMaterial({ map: banner })]);
     beam.position.y = hgt - 0.65; beam.castShadow = true; g.add(beam);
@@ -205,7 +205,8 @@ export class TrackView {
 
   _grandstand() {
     // along the outside of the main straight (x < -R), facing the track
-    const w = this.world, x0 = -60 - w.trackWidth / 2 - w.map.outerWall - 8, len = 160;
+    const w = this.world, x0 = -(w.map.R ?? 60) - w.trackWidth / 2 - w.map.outerWall - 8, len = Math.min(160, (w.map.straight ?? 300) * 0.75);
+    this.standX = x0; this.standLen = len;
     const g = new THREE.Group();
     const concrete = new THREE.MeshStandardMaterial({ color: 0xb9b6ae, roughness: 0.9 });
     const seatCols = [0xc1272d, 0xf2f2f2, 0x1f4e9c];
@@ -244,11 +245,13 @@ export class TrackView {
     }
     // trees round the outside, beyond the fence; a few in the infield
     const trunks = [], crowns = [];
-    const ok = (x, z) => { const info = w.trackInfo(x, z); return Math.abs(x) < w.half - 4 && Math.abs(z) < w.half - 4 && (info.index < 0 || info.dist > w.track[info.index].w / 2 + 14) && !(x < -70 && x > -100 && Math.abs(z) < 90); };
+    const ok = (x, z) => { const info = w.trackInfo(x, z); return Math.abs(x) < w.half - 4 && Math.abs(z) < w.half - 4 && (info.index < 0 || info.dist > w.track[info.index].w / 2 + 14) && !(x < this.standX + 4 && x > this.standX - 26 && Math.abs(z) < this.standLen / 2 + 10); };
+    const R = w.map.R ?? 60, Hs = (w.map.straight ?? 300) / 2;
     let tries = 0;
-    while (trunks.length < 260 && tries++ < 5000) {
+    const nTrees = Math.round(260 * Math.min(2.2, (w.size / 560) ** 2));
+    while (trunks.length < nTrees && tries++ < 5000 * nTrees / 260) {
       const x = (Math.random() - 0.5) * w.size * 0.98, z = (Math.random() - 0.5) * w.size * 0.98;
-      const inside = Math.abs(x) < 40 && Math.abs(z) < 150;
+      const inside = Math.abs(x) < R - 20 && Math.abs(z) < Hs + R - 20;
       if (!ok(x, z) || (inside && Math.random() < 0.85)) continue;
       const y = w.heightAt(x, z), hgt = 6 + Math.random() * 7;
       trunks.push([x, y, z, hgt]); crowns.push([x, y + hgt, z, 2.2 + Math.random() * 1.8]);
