@@ -1,9 +1,7 @@
-// Tarmac road courses, built from control points by makeCircuit: Kestrel Park (an original mini GP), and three short
+// Tarmac road courses, built from control points by makeCircuit: Kestrel Park (an original mini GP), and two short
 // test layouts each loosely based on a real circuit, simplified and scaled down (about 0.3-0.4x), with their elevation:
 //   Ardenne Ring     after Spa-Francorchamps: fast and flowing, a dip and a steep climb (Eau Rouge / Raidillon),
 //                    a long uphill straight, down through the woods and back up a long flat-out arc
-//   Port Royale      after Monaco: a narrow street circuit between walls, uphill to the casino square, down to a
-//                    very tight hairpin, along the sea front and round the harbour
 //   Corkscrew Hills  after Laguna Seca: a long climb to the crest, then a blind left-right that drops away steeply
 // These are first layouts for testing: the scenery is the shared parkland (trees, lights, grandstand) for now.
 import { SURF } from './Surfaces.js';
@@ -140,22 +138,6 @@ export const ARDENNE = makeCircuit({
     [-46, 100, 13], [-40, 60, 15.5], [-34, 40, 16.5], [-20, 33, 17], [-14, 20, 17.5], [-4, 12, 18], [0, -20, 19.5], [0, -60, 21],
     [6, -98, 22], [24, -118, 22], [44, -108, 21], [50, -75, 18.5]],
   spawns: [['The dip', 0.05], ['Top chicane', 0.2], ['Lowest corner', 0.43], ['Final chicane', 0.72]],
-});
-
-// Port Royale (after Monaco): narrow, between concrete walls with a catch fence. Along the harbour front to the first
-// corner, up the hill to the casino square, down to the tight hairpin, along the sea front, through the chicane and
-// round the harbour back to the line.
-export const PORT_ROYALE = makeCircuit({
-  id: 'port', name: 'Port Royale', accent: '#c9a227',
-  blurb: 'After Monaco: a narrow street circuit between walls, up to the casino, down to a tight hairpin and round the harbour.',
-  width: 9, kerbRadius: 40, gravel: false, runoff: 0.5, botMargin: 1.3,
-  barrier: { offset: 1.5, style: 'concrete', height: 1.1, fence: true },
-  ctrl: [[30, 0, 2], [60, 0, 2], [82, -8, 3], [90, -30, 6], [96, -80, 13], [110, -128, 19], [126, -150, 21.5], [150, -156, 22],
-    [172, -146, 22], [180, -124, 21], [180, -100, 18], [188, -82, 15.5], [206, -76, 13], [226, -72, 11], [237, -57, 10], [226, -42, 9],
-    [208, -32, 7.5], [212, -8, 5], [236, 4, 3.5], [290, 10, 2.5], [330, 24, 2], [356, 50, 2], [364, 70, 2], [357, 85, 2], [361, 101, 2],
-    [345, 120, 2], [300, 130, 2], [262, 124, 2], [246, 134, 2], [226, 127, 2], [206, 134, 2], [150, 134, 2], [112, 138, 2], [70, 128, 2],
-    [36, 110, 2], [18, 78, 2], [2, 46, 2], [-8, 22, 2], [-3, 7, 2], [12, 0, 2]],
-  spawns: [['Casino', 0.18], ['Hairpin', 0.28], ['Chicane', 0.48], ['Harbour', 0.68]],
 });
 
 // Corkscrew Hills (after Laguna Seca): the front straight into a long left hairpin, a climb through two corners and up a
