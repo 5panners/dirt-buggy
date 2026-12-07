@@ -107,7 +107,7 @@ export class TrackView {
       this.scene.add(mesh);
     }
     // a wide flat plain out to the horizon so the world doesn't end at the edge of the heightfield
-    const plain = new THREE.Mesh(new THREE.RingGeometry(half * 0.95, 2800, 64, 1), new THREE.MeshStandardMaterial({ color: w.map.plainColor ?? 0x3e6427, roughness: 1 }));
+    const plain = new THREE.Mesh(new THREE.RingGeometry(half * 0.95, 2800, 64, 1), new THREE.MeshStandardMaterial({ color: 0x3e6427, roughness: 1 }));
     plain.rotation.x = -Math.PI / 2; plain.position.y = -0.6;
     this.scene.add(plain);
   }
@@ -206,7 +206,6 @@ export class TrackView {
   }
 
   _grandstand() {
-    if (this.world.map.grandstand === false) { this.stand = null; return; }
     // along the outside of the main straight (x < -R), facing the track
     const w = this.world, x0 = -(w.map.R ?? 60) - w.trackWidth / 2 - w.map.outerWall - 8, len = Math.min(160, (w.map.straight ?? 300) * 0.75);
     // beside the start straight, on the side away from the middle of the circuit, facing the track
@@ -300,12 +299,11 @@ export class TrackView {
     }
     const d = new THREE.Object3D(), c = new THREE.Color();
     const tm = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18, 0.28, 1, 6), new THREE.MeshStandardMaterial({ color: 0x5a4030, roughness: 1 }), trunks.length);
-    const pines = !!w.map.pines;                         // snowy maps: dark conifers instead of round broadleaf crowns
-    const cm = new THREE.InstancedMesh(pines ? new THREE.ConeGeometry(1, 2.4, 7).translate(0, 0.5, 0) : new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: true }), crowns.length);
+    const cm = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: true }), crowns.length);
     trunks.forEach(([x, y, z, h], i) => { d.position.set(x, y + h / 2, z); d.scale.set(1, h, 1); d.rotation.set(0, 0, 0); d.updateMatrix(); tm.setMatrixAt(i, d.matrix); });
     crowns.forEach(([x, y, z, r], i) => {
       d.position.set(x, y, z); d.scale.set(r, r * 1.35, r); d.rotation.set(0, Math.random() * 6, 0); d.updateMatrix(); cm.setMatrixAt(i, d.matrix);
-      if (pines) c.setHSL(0.36 + Math.random() * 0.06, 0.35, 0.12 + Math.random() * 0.06); else c.setHSL(0.24 + Math.random() * 0.08, 0.45, 0.2 + Math.random() * 0.1); cm.setColorAt(i, c);
+      c.setHSL(0.24 + Math.random() * 0.08, 0.45, 0.2 + Math.random() * 0.1); cm.setColorAt(i, c);
     });
     tm.castShadow = cm.castShadow = true;
     this.scene.add(tm, cm);

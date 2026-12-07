@@ -90,13 +90,13 @@ export class CircuitSelect {
     cards.innerHTML = CIRCUITS.map((m, i) => {
       let best = null; try { best = +localStorage.getItem(bestLapKey(m.id)) || null; } catch { /* ignore */ }
       const humps = m.humps.length ? `${m.humps.length} hump${m.humps.length > 1 ? 's' : ''}` : 'no humps';
-      return `<button class="card ${i === this.sel ? 'sel' : ''}" data-i="${i}" style="--acc:${m.accent}${m.cardGround ? `;--ground:${m.cardGround}` : ''}">
+      return `<button class="card ${i === this.sel ? 'sel' : ''}" data-i="${i}" style="--acc:${m.accent}">
         <div class="map">${outline(m)}</div>
         <h2>${m.name}</h2>
         <p class="blurb">${m.blurb}</p>
         <div class="stats">
           <span><b>${m.length >= 1000 ? (m.length / 1000).toFixed(1) + ' km' : m.length + ' m'}</b>length</span>
-          ${m.stat ? `<span><b>${m.stat.value}</b>${m.stat.label}</span>` : m.climb ? `<span><b>${m.climb} m</b>climb</span>` : `<span><b>${m.bankDeg}°</b>banking</span>`}
+          ${m.stat ? `<span><b>${m.stat.value}</b>${m.stat.label}</span>` : `<span><b>${m.bankDeg}°</b>banking</span>`}
           <span><b>${m.surfaceName}</b>${m.surfaceNote ?? humps}</span>
           <span><b>${best ? LapTimer.fmt(best) : '–'}</b>best lap</span>
         </div>
