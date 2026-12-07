@@ -8,13 +8,13 @@ export function lastCircuit() { try { return localStorage.getItem(KEY); } catch 
 // all outlines share one scale, so a short track looks short next to a long one: the box fits the biggest
 const VIEW = (() => {
   let w = 0, h = 0;
-  for (const m of CIRCUITS) for (const [x, z] of m.trackPoints) { w = Math.max(w, 2 * Math.abs(z)); h = Math.max(h, 2 * Math.abs(x)); }
+  for (const m of CIRCUITS) for (const [x, z] of (m.cardPoints ?? m.trackPoints)) { w = Math.max(w, 2 * Math.abs(z)); h = Math.max(h, 2 * Math.abs(x)); }
   w += 60; h += 60;
   return h * 2.8 > w ? { w: h * 2.8, h } : { w, h: w / 2.8 };
 })();
 function outline(map) {
   // the long axis (z) runs across the card
-  const pts = map.trackPoints.map(([x, z]) => [z, -x]);
+  const pts = (map.cardPoints ?? map.trackPoints).map(([x, z]) => [z, -x]);
   const d = pts.map(([a, b], i) => `${i ? 'L' : 'M'}${a.toFixed(1)} ${b.toFixed(1)}`).join('') + 'Z';
   const [sx, sy] = pts[0], hw = map.trackWidth / 2 + 3;
   const humps = map.humps.map((h) => `<rect x="${(h.z - h.length / 2).toFixed(1)}" y="${(-map.R - hw).toFixed(1)}" width="${h.length}" height="${2 * hw}" rx="4" class="hump"/>`).join('');
@@ -96,7 +96,7 @@ export class CircuitSelect {
         <p class="blurb">${m.blurb}</p>
         <div class="stats">
           <span><b>${m.length >= 1000 ? (m.length / 1000).toFixed(1) + ' km' : m.length + ' m'}</b>length</span>
-          ${m.climb ? `<span><b>${m.climb} m</b>climb</span>` : `<span><b>${m.bankDeg}°</b>banking</span>`}
+          ${m.stat ? `<span><b>${m.stat.value}</b>${m.stat.label}</span>` : m.climb ? `<span><b>${m.climb} m</b>climb</span>` : `<span><b>${m.bankDeg}°</b>banking</span>`}
           <span><b>${m.surfaceName}</b>${humps}</span>
           <span><b>${best ? LapTimer.fmt(best) : '–'}</b>best lap</span>
         </div>

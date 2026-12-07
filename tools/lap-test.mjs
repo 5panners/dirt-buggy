@@ -1,5 +1,5 @@
 // Headless check: a simple pursuit driver takes the Rascal round a circuit for a few laps.
-//   node tools/lap-test.mjs [circuit id: oval | dustbowl | flats | frostpeak]
+//   node tools/lap-test.mjs [circuit id: oval | dustbowl | flats | frostpeak | gp]
 import { World } from '../src/world/World.js';
 import { circuitById } from '../src/world/circuits.js';
 import { Vehicle } from '../src/physics/Vehicle.js';

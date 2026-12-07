@@ -1,5 +1,5 @@
 // Headless race: 10 bots plus a bot in your car, 3 laps of a circuit. Reports pace, resets, contact and step cost.
-//   node tools/race-test.mjs [skill 0-3] [circuit id: oval | dustbowl | flats | frostpeak]
+//   node tools/race-test.mjs [skill 0-3] [circuit id: oval | dustbowl | flats | frostpeak | gp]
 import { World } from '../src/world/World.js';
 import { circuitById } from '../src/world/circuits.js';
 import { Vehicle } from '../src/physics/Vehicle.js';

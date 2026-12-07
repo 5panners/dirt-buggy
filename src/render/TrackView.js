@@ -33,6 +33,7 @@ export class TrackView {
     this._ground();
     this._walls();
     this._startLine();
+    this._kerbs();
     this._grandstand();
     this._lightsAndTrees();
   }
@@ -59,7 +60,7 @@ export class TrackView {
     for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) {
       const k = j * S * n + i * S, x = i * S * res - half, z = j * S * res - half, q = j * m + i;
       H[q] = w.height[k];
-      const sid = w.surface[k], c = SURFACES[sid].color;
+      const sid = w.surface[k], c = SURFACES[w.map.kerbStrips && sid === SURF.Kerb ? SURF.Asphalt : sid].color;   // drawn kerbs: no red bleed under them
       let r = c[0], g = c[1], b = c[2];
       const nz = valueNoise(x * 0.08, z * 0.08) * 0.5 + valueNoise(x * 0.3, z * 0.3) * 0.25;
       if (sid === SURF.Dirt) {
@@ -205,10 +206,15 @@ export class TrackView {
   }
 
   _grandstand() {
-    if (this.world.map.grandstand === false) { this.standX = -1e9; this.standLen = 0; return; }
+    if (this.world.map.grandstand === false) { this.stand = null; return; }
     // along the outside of the main straight (x < -R), facing the track
     const w = this.world, x0 = -(w.map.R ?? 60) - w.trackWidth / 2 - w.map.outerWall - 8, len = Math.min(160, (w.map.straight ?? 300) * 0.75);
-    this.standX = x0; this.standLen = len;
+    // beside the start straight, on the side away from the middle of the circuit, facing the track
+    const s0 = w.track[0], T = w.track;
+    const cx = T.reduce((a, t) => a + t.x, 0) / T.length, cz = T.reduce((a, t) => a + t.z, 0) / T.length;
+    const side = Math.sign((s0.x - cx) * s0.rx + (s0.z - cz) * s0.rz) || 1, dist = s0.w / 2 + (w.map.outerWall ?? 3) + 8;
+    const sx = s0.x + s0.rx * side * dist, sz = s0.z + s0.rz * side * dist, dirx = -s0.rx * side, dirz = -s0.rz * side;   // dir: towards the track
+    this.stand = { x: sx, z: sz, dirx, dirz, len };
     const g = new THREE.Group();
     const concrete = new THREE.MeshStandardMaterial({ color: 0xb9b6ae, roughness: 0.9 });
     const seatCols = [0xc1272d, 0xf2f2f2, 0x1f4e9c];
@@ -230,8 +236,42 @@ export class TrackView {
     const roof = new THREE.Mesh(new THREE.BoxGeometry(15, 0.3, len + 4), new THREE.MeshStandardMaterial({ color: 0xdedede, roughness: 0.6, metalness: 0.2 }));
     roof.position.set(-5.5, 10.5, 0); roof.castShadow = true; g.add(roof);
     for (let z = -len / 2; z <= len / 2; z += 20) { const col = new THREE.Mesh(new THREE.BoxGeometry(0.4, 10.5, 0.4), concrete); col.position.set(-11.5, 5.25, z); col.castShadow = true; g.add(col); }
-    g.position.set(x0, w.heightAt(x0, 0) - 0.2, 0);
+    g.position.set(sx, w.heightAt(sx, sz) - 0.2, sz); g.rotation.y = Math.atan2(-dirz, dirx);
     this.scene.add(g);
+  }
+
+  _inStand(x, z) {
+    const st = this.stand; if (!st) return false;
+    const dx = x - st.x, dz = z - st.z, u = dx * st.dirx + dz * st.dirz, v = -dx * st.dirz + dz * st.dirx;
+    return u > -26 && u < 4 && Math.abs(v) < st.len / 2 + 10;
+  }
+
+  /** maps with kerbStrips: red-and-white kerbs along both edges wherever the track has kerbs (1.2 m wide, 2 m blocks) */
+  _kerbs() {
+    const w = this.world, T = w.track, M = T.length;
+    if (!w.map.kerbStrips) return;
+    const pos = [], col = [], red = [0.78, 0.1, 0.1], white = [0.93, 0.93, 0.93];
+    for (let i = 0; i < M; i++) {
+      const a = T[i], b = T[(i + 1) % M];
+      if (!a.kerb || !b.kerb) continue;
+      const c = Math.floor(i / 2) % 2 ? red : white;
+      for (const side of [1, -1]) {
+        const q = [];
+        for (const [s, d] of [[a, a.w / 2], [b, b.w / 2], [b, b.w / 2 + 1.2], [a, a.w / 2 + 1.2]]) {
+          const x = s.x + s.rx * d * side, z = s.z + s.rz * d * side;
+          q.push([x, w.heightAt(x, z) + 0.04, z]);
+        }
+        const tri = side > 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3];
+        for (const k of tri) { pos.push(...q[k]); col.push(...c); }
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }));
+    mesh.receiveShadow = true;
+    this.scene.add(mesh);
   }
 
   _lightsAndTrees() {
@@ -247,13 +287,13 @@ export class TrackView {
     }
     // trees round the outside, beyond the fence; a few in the infield
     const trunks = [], crowns = [];
-    const ok = (x, z) => { const info = w.trackInfo(x, z); return Math.abs(x) < w.half - 4 && Math.abs(z) < w.half - 4 && (info.index < 0 || info.dist > w.track[info.index].w / 2 + 14) && !(x < this.standX + 4 && x > this.standX - 26 && Math.abs(z) < this.standLen / 2 + 10); };
-    const R = w.map.R ?? 60, Hs = (w.map.straight ?? 300) / 2;
+    const ok = (x, z) => { const info = w.trackInfo(x, z); return Math.abs(x) < w.half - 4 && Math.abs(z) < w.half - 4 && (info.index < 0 || info.dist > w.track[info.index].w / 2 + 14) && !this._inStand(x, z); };
+    const R = w.map.R, Hs = (w.map.straight ?? 300) / 2;
     let tries = 0;
     const nTrees = Math.round(260 * Math.min(2.2, (w.size / 560) ** 2));
     while (trunks.length < nTrees && tries++ < 5000 * nTrees / 260) {
       const x = (Math.random() - 0.5) * w.size * 0.98, z = (Math.random() - 0.5) * w.size * 0.98;
-      const inside = Math.abs(x) < R - 20 && Math.abs(z) < Hs + R - 20;
+      const inside = R && Math.abs(x) < R - 20 && Math.abs(z) < Hs + R - 20;   // an oval's infield: only a few
       if (!ok(x, z) || (inside && Math.random() < 0.85)) continue;
       const y = w.heightAt(x, z), hgt = 6 + Math.random() * 7;
       trunks.push([x, y, z, hgt]); crowns.push([x, y + hgt, z, 2.2 + Math.random() * 1.8]);
