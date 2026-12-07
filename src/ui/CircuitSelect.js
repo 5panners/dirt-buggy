@@ -5,8 +5,13 @@ const KEY = 'dirtBuggy.circuit';
 export const bestLapKey = (id) => `dirtBuggy.best.${id}`;
 export function lastCircuit() { try { return localStorage.getItem(KEY); } catch { return null; } }
 
-// all outlines share one scale, so a short track looks short next to a long one
-const VIEW = { w: 760, h: 270 };
+// all outlines share one scale, so a short track looks short next to a long one: the box fits the biggest
+const VIEW = (() => {
+  let w = 0, h = 0;
+  for (const m of CIRCUITS) for (const [x, z] of m.trackPoints) { w = Math.max(w, 2 * Math.abs(z)); h = Math.max(h, 2 * Math.abs(x)); }
+  w += 60; h += 60;
+  return h * 2.8 > w ? { w: h * 2.8, h } : { w, h: w / 2.8 };
+})();
 function outline(map) {
   // the long axis (z) runs across the card
   const pts = map.trackPoints.map(([x, z]) => [z, -x]);
@@ -85,13 +90,13 @@ export class CircuitSelect {
     cards.innerHTML = CIRCUITS.map((m, i) => {
       let best = null; try { best = +localStorage.getItem(bestLapKey(m.id)) || null; } catch { /* ignore */ }
       const humps = m.humps.length ? `${m.humps.length} hump${m.humps.length > 1 ? 's' : ''}` : 'no humps';
-      return `<button class="card ${i === this.sel ? 'sel' : ''}" data-i="${i}" style="--acc:${m.accent}">
+      return `<button class="card ${i === this.sel ? 'sel' : ''}" data-i="${i}" style="--acc:${m.accent}${m.cardGround ? `;--ground:${m.cardGround}` : ''}">
         <div class="map">${outline(m)}</div>
         <h2>${m.name}</h2>
         <p class="blurb">${m.blurb}</p>
         <div class="stats">
           <span><b>${m.length >= 1000 ? (m.length / 1000).toFixed(1) + ' km' : m.length + ' m'}</b>length</span>
-          <span><b>${m.bankDeg}°</b>banking</span>
+          ${m.climb ? `<span><b>${m.climb} m</b>climb</span>` : `<span><b>${m.bankDeg}°</b>banking</span>`}
           <span><b>${m.surfaceName}</b>${humps}</span>
           <span><b>${best ? LapTimer.fmt(best) : '–'}</b>best lap</span>
         </div>

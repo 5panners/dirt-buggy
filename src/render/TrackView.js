@@ -106,7 +106,7 @@ export class TrackView {
       this.scene.add(mesh);
     }
     // a wide flat plain out to the horizon so the world doesn't end at the edge of the heightfield
-    const plain = new THREE.Mesh(new THREE.RingGeometry(half * 0.95, 2800, 64, 1), new THREE.MeshStandardMaterial({ color: 0x3e6427, roughness: 1 }));
+    const plain = new THREE.Mesh(new THREE.RingGeometry(half * 0.95, 2800, 64, 1), new THREE.MeshStandardMaterial({ color: w.map.plainColor ?? 0x3e6427, roughness: 1 }));
     plain.rotation.x = -Math.PI / 2; plain.position.y = -0.6;
     this.scene.add(plain);
   }
@@ -129,7 +129,8 @@ export class TrackView {
     // catch fence above the outer wall: posts plus a see-through mesh panel
     const fenceTop = 4.2, posts = [];
     let acc = 0;
-    for (const w of concrete) { acc += w.len; if (acc > 6) { acc = 0; posts.push(w); } }
+    const fenced = concrete.filter((w) => w.fence);
+    for (const w of fenced) { acc += w.len; if (acc > 6) { acc = 0; posts.push(w); } }
     const postMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.05, 1, 6), new THREE.MeshStandardMaterial({ color: 0x8a8f96, metalness: 0.6, roughness: 0.4 }), posts.length);
     posts.forEach((w, i) => {
       dummy.position.set(w.bx, w.top + fenceTop / 2, w.bz); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, fenceTop, 1);
@@ -143,7 +144,7 @@ export class TrackView {
     meshTex.wrapS = meshTex.wrapT = THREE.RepeatWrapping;
     const fpos = [], fuv = [];
     let u = 0;
-    for (const w of concrete) {
+    for (const w of fenced) {
       const y0 = w.top, y1 = w.top + fenceTop, u1 = u + w.len / 0.25;
       fpos.push(w.ax, y0, w.az, w.bx, y0, w.bz, w.bx, y1, w.bz, w.ax, y0, w.az, w.bx, y1, w.bz, w.ax, y1, w.az);
       fuv.push(u, 0, u1, 0, u1, fenceTop / 0.25, u, 0, u1, fenceTop / 0.25, u, fenceTop / 0.25);
@@ -204,6 +205,7 @@ export class TrackView {
   }
 
   _grandstand() {
+    if (this.world.map.grandstand === false) { this.standX = -1e9; this.standLen = 0; return; }
     // along the outside of the main straight (x < -R), facing the track
     const w = this.world, x0 = -(w.map.R ?? 60) - w.trackWidth / 2 - w.map.outerWall - 8, len = Math.min(160, (w.map.straight ?? 300) * 0.75);
     this.standX = x0; this.standLen = len;
@@ -258,11 +260,12 @@ export class TrackView {
     }
     const d = new THREE.Object3D(), c = new THREE.Color();
     const tm = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18, 0.28, 1, 6), new THREE.MeshStandardMaterial({ color: 0x5a4030, roughness: 1 }), trunks.length);
-    const cm = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: true }), crowns.length);
+    const pines = !!w.map.pines;                         // snowy maps: dark conifers instead of round broadleaf crowns
+    const cm = new THREE.InstancedMesh(pines ? new THREE.ConeGeometry(1, 2.4, 7).translate(0, 0.5, 0) : new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: true }), crowns.length);
     trunks.forEach(([x, y, z, h], i) => { d.position.set(x, y + h / 2, z); d.scale.set(1, h, 1); d.rotation.set(0, 0, 0); d.updateMatrix(); tm.setMatrixAt(i, d.matrix); });
     crowns.forEach(([x, y, z, r], i) => {
       d.position.set(x, y, z); d.scale.set(r, r * 1.35, r); d.rotation.set(0, Math.random() * 6, 0); d.updateMatrix(); cm.setMatrixAt(i, d.matrix);
-      c.setHSL(0.24 + Math.random() * 0.08, 0.45, 0.2 + Math.random() * 0.1); cm.setColorAt(i, c);
+      if (pines) c.setHSL(0.36 + Math.random() * 0.06, 0.35, 0.12 + Math.random() * 0.06); else c.setHSL(0.24 + Math.random() * 0.08, 0.45, 0.2 + Math.random() * 0.1); cm.setColorAt(i, c);
     });
     tm.castShadow = cm.castShadow = true;
     this.scene.add(tm, cm);

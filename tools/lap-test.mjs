@@ -1,5 +1,5 @@
 // Headless check: a simple pursuit driver takes the Rascal round a circuit for a few laps.
-//   node tools/lap-test.mjs [circuit id: oval | dustbowl | flats]
+//   node tools/lap-test.mjs [circuit id: oval | dustbowl | flats | frostpeak]
 import { World } from '../src/world/World.js';
 import { circuitById } from '../src/world/circuits.js';
 import { Vehicle } from '../src/physics/Vehicle.js';
@@ -19,7 +19,7 @@ while (t < 200 && laps < 3) {
   const v = car.speed, look = T[(idx + Math.round(8 + v * 0.7)) % M];
   const f = car.body.localDir(new Vec3(0, 0, 1), new Vec3());
   const yawErr = Math.atan2(f.x * (look.z - p.z) - f.z * (look.x - p.x), f.x * (look.x - p.x) + f.z * (look.z - p.z));
-  const curv = Math.abs(T[(idx + 30) % M].curv), corner = curv > 0.5 / map.R, target = corner ? Math.min(45, Math.sqrt(9.81 * 0.75 / curv)) : 45;
+  const curv = Math.abs(T[(idx + 30) % M].curv), corner = curv > 0.5 / (map.R ?? 40), target = corner ? Math.min(45, Math.sqrt(9.81 * 0.75 / curv)) : 45;
   car.setInput({ steer: Math.max(-1, Math.min(1, yawErr * 2.2)), throttle: v < target ? 1 : 0, brake: v > target + 3 ? 0.6 : 0, handbrake: 0, clutch: 0 });
   car.step(DT); t += DT;
   if (car.wheels.every((w) => !w.contact)) { air += DT; airMax = Math.max(airMax, air); } else air = 0;

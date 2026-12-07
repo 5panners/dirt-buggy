@@ -1,6 +1,6 @@
 # Dirt Buggy
 
-The Rascal XR off-road buggy on three dirt ovals, picked from cards on the opening screen. Plain Three.js r160 from a CDN, no build step.
+The Rascal XR off-road buggy on three dirt ovals and a mountain circuit, picked from cards on the opening screen. Plain Three.js r160 from a CDN, no build step.
 
 ```bash
 npm start          # http://localhost:8105
@@ -19,9 +19,14 @@ the last one you picked is preselected. **Esc > Race > Change circuit** comes ba
 | Red Clay Oval | 1000 m, 311.5 m straights | 60 m radius, 10° | Dirt | one, 0.9 m, mid back straight |
 | Dust Bowl | 600 m bullring, 187 m straights | 36 m radius, 18° | Gravel | none |
 | Thunder Flats | 1600 m speedway, 501 m straights | 95 m radius, 6° | Dirt | two, 0.9 m, on the back straight |
+| Frostpeak | 900 m loop round and up a snowy mountain | 41 m tightest, flat | Dirt, snow verges | climb 42 m (9% average, 25% steepest) |
 
-All three come from `makeOval` in `src/world/oval.js` (listed in `src/world/circuits.js`); the scenery in
-`TrackView.js` (grandstand, gantry banner, lights, trees) follows each one's size and name.
+The ovals come from `makeOval` in `src/world/oval.js`; Frostpeak is `src/world/mountain.js`: a 52 m dome with rocky
+noise, the track one loop round it at a distance from the peak of r = 130 + 80 cos φ (plus a small wiggle), so it
+climbs the east flank, passes just below the summit and drops down the west side. A barrier on the downhill side only,
+snow off the track (bare rock on the steepest slopes), pines, no grandstand. A first layout for testing; scenery to come.
+All are listed in `src/world/circuits.js`; the scenery in `TrackView.js` (grandstand, gantry banner, lights, trees)
+follows each one's size and name, with per-map switches (`grandstand: false`, `pines`, `plainColor`).
 
 ## Controls
 

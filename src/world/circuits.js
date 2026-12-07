@@ -1,5 +1,6 @@
-// Every circuit on the selection screen, in card order. All are stadium ovals from makeOval (src/world/oval.js).
+// Every circuit on the selection screen, in card order: stadium ovals from makeOval (src/world/oval.js) and Frostpeak (mountain.js).
 import { makeOval, RED_CLAY } from './oval.js';
+import FROSTPEAK from './mountain.js';
 
 // Dust Bowl: a 600 m bullring. Tight 36 m bends banked steeply at 18 degrees, short straights, loose grey gravel:
 // all slide, no breather.
@@ -18,5 +19,5 @@ const THUNDER_FLATS = makeOval({
   humps: [{ z: 125, length: 28, height: 0.9 }, { z: -125, length: 28, height: 0.9 }],
 });
 
-export const CIRCUITS = [RED_CLAY, DUST_BOWL, THUNDER_FLATS];
+export const CIRCUITS = [RED_CLAY, DUST_BOWL, THUNDER_FLATS, FROSTPEAK];
 export const circuitById = (id) => CIRCUITS.find((c) => c.id === id) ?? RED_CLAY;
