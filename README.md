@@ -1,11 +1,11 @@
 # Dirt Buggy
 
-The Rascal XR off-road buggy on three dirt ovals and three tarmac road courses, picked from cards on the opening screen. Plain Three.js r160 from a CDN, no build step.
+The Rascal XR off-road buggy on a dirt oval and three tarmac road courses, picked from cards on the opening screen. Plain Three.js r160 from a CDN, no build step.
 
 ```bash
 npm start          # http://localhost:8105
 npm test           # headless: a pursuit driver laps the oval (~33 s laps; reports the hump airtime)
-node tools/lap-test.mjs dustbowl   # or flats: the same on another circuit
+node tools/lap-test.mjs gp         # or ardenne, corkscrew: the same on another circuit
 ```
 
 ## Circuits
@@ -17,13 +17,11 @@ the last one you picked is preselected. **Esc > Race > Change circuit** comes ba
 | Circuit | Length | Bends | Surface | Humps |
 | --- | --- | --- | --- | --- |
 | Red Clay Oval | 1000 m, 311.5 m straights | 60 m radius, 10° | Dirt | one, 0.9 m, mid back straight |
-| Dust Bowl | 600 m bullring, 187 m straights | 36 m radius, 18° | Gravel | none |
-| Thunder Flats | 1600 m speedway, 501 m straights | 95 m radius, 6° | Dirt | two, 0.9 m, on the back straight |
 | Kestrel Park | 1110 m mini GP road course | 9 corners, 20 m hairpin | Asphalt, kerbs, gravel traps | flat |
 | Ardenne Ring (after Spa) | 1860 m, fast and flowing | 12 corners, 23 m tightest | Asphalt, kerbs, gravel traps | 33 m: the dip and steep climb, a long uphill straight |
 | Corkscrew Hills (after Laguna Seca) | 1070 m | 9 corners, 21 m tightest | Asphalt, kerbs, gravel traps | 36 m: a long climb, then a blind left-right dropping at 20% |
 
-The ovals come from `makeOval` in `src/world/oval.js`.
+The oval comes from `makeOval` in `src/world/oval.js`.
 The road courses are `src/world/roadcourses.js`, all built by `makeCircuit` from control points `[x, z, height]`
 (scaled, then centred, the world sized to fit); the land follows the track's height (inverse-distance weighted from the
 centreline) so climbs sit in hillsides rather than on embankments. Kestrel Park is an original flat tarmac course (start straight, a fast right-left into a
