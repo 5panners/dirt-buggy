@@ -20,6 +20,10 @@ const cr = (a, b, c, d, t) => 0.5 * ((2 * b) + (-a + c) * t + (2 * a - 5 * b + 4
  *   gravel        true: gravel traps on the outside of corners under 45 m radius
  *   spawns        [[name, fraction of the lap], ...] besides the start line
  *   scale, yScale stretch the layout across / up (so it can be drawn small)
+ *   jump          [x, z, dx, dz] (layout coordinates): the crossing nearest (x, z) gets a jump for the branch heading along
+ *                 (dx, dz): a kicker before the other road and a landing ramp after it. Every other place the track crosses
+ *                 itself is a flat crossroads. Kerbs and barriers stop short of the other road at every crossing.
+ *   jumpShape     { kickLen, kickH, curve, margin, landLen, landH, lead } to change the jump's ramps (m)
  */
 export function makeCircuit(o) {
   // scaled, then centred on the origin (the world is a square round it, sized to fit with room for scenery)
@@ -52,6 +56,29 @@ export function makeCircuit(o) {
   }
   if (inC && corners > 1) { const a = dense[M - k], b = dense[0], c = dense[k]; const dh = Math.atan2(c[1] - b[1], c[0] - b[0]) - Math.atan2(b[1] - a[1], b[0] - a[0]); if (Math.abs(Math.atan2(Math.sin(dh), Math.cos(dh))) / (2 * k * step) > 1 / 80) corners--; }
 
+  // where the loop crosses itself: segment intersections of the dense line (not near each other along the lap)
+  const D = dense.length, crossings = [];
+  for (let i = 0; i < D; i++) for (let j = i + 20; j < D; j++) {
+    if (D - j + i < 20) continue;
+    const [ax, az] = dense[i], [bx, bz] = dense[(i + 1) % D], [cx, cz] = dense[j], [dx, dz] = dense[(j + 1) % D];
+    const ex = bx - ax, ez = bz - az, fx = dx - cx, fz = dz - cz, den = ex * fz - ez * fx;
+    if (Math.abs(den) < 1e-9) continue;
+    const t = ((cx - ax) * fz - (cz - az) * fx) / den, u = ((cx - ax) * ez - (cz - az) * ex) / den;
+    if (t < 0 || t >= 1 || u < 0 || u >= 1) continue;
+    const la = Math.hypot(ex, ez), lb = Math.hypot(fx, fz);
+    crossings.push({ x: ax + ex * t, z: az + ez * t, a: [ex / la, ez / la], b: [fx / lb, fz / lb], sin: Math.abs(den) / (la * lb), jump: null });
+  }
+  const HW = WIDTH / 2, clear = (c, m = 4) => (HW + m) / Math.max(0.3, c.sin);   // metres along one road to be m clear of the other
+  if (o.jump) {
+    const [jx, jz, jdx, jdz] = o.jump, x = jx * sc - mx, z = jz * sc - mz;
+    const c = crossings.reduce((b, q) => (!b || Math.hypot(q.x - x, q.z - z) < Math.hypot(b.x - x, b.z - z) ? q : b), null);
+    if (c) c.jump = Math.abs(c.a[0] * jdx + c.a[1] * jdz) >= Math.abs(c.b[0] * jdx + c.b[1] * jdz) ? c.a : c.b;
+  }
+  // the jump's shape: kicker (length, height, curve), gap margin each side of the other road, landing (length, height, lead-in)
+  // (tested with the Rascal from 40 to 110 km/h: slow ones drop into the gap and climb the long lead-in, fast ones land
+  // on the down slope)
+  const J = { kickLen: 14, kickH: 2.0, curve: 1.6, margin: 2.5, landLen: 34, landH: 1.6, lead: 8, ...(o.jumpShape || {}) };
+
   // the land follows the track's height (inverse-distance weighted from the centreline) plus gentle rolls
   const hs = dense.filter((_, i) => i % 3 === 0);
   const flat = rise === 0;
@@ -66,7 +93,29 @@ export function makeCircuit(o) {
   return {
     id: o.id, name: o.name, blurb: o.blurb, accent: o.accent ?? '#e03a3e',
     surfaceName: 'Asphalt',
-    surfaceNote: rise ? `${rise} m elevation` : 'flat',
+    surfaceNote: rise ? `${rise} m elevation` : crossings.length ? `${crossings.length} crossing${crossings.length > 1 ? 's' : ''}` : 'flat',
+    crossings,
+    // the jump: a kicker ending a few metres before the other road, and a landing ramp starting as far past it
+    props() {
+      const out = [];
+      for (const c of crossings) {
+        if (!c.jump) continue;
+        const [ux, uz] = c.jump, d = clear(c, J.margin), yaw = Math.atan2(ux, uz), wdt = WIDTH + 3.4;
+        out.push({ type: 'kicker', x: c.x - ux * (d + J.kickLen / 2), z: c.z - uz * (d + J.kickLen / 2), yaw, length: J.kickLen, width: wdt, height: J.kickH, curve: J.curve, surface: SURF.Asphalt });
+        out.push({ type: 'landing', x: c.x + ux * (d + J.landLen / 2), z: c.z + uz * (d + J.landLen / 2), yaw, length: J.landLen, width: wdt, height: J.landH, lead: J.lead, surface: SURF.Asphalt });
+      }
+      return out;
+    },
+    // no kerbs where the track crosses itself (they'd be painted across the other road), nor over the jump's gap
+    prepare(world) {
+      for (const s of world.track) for (const c of crossings) if (Math.hypot(s.x - c.x, s.z - c.z) < clear(c)) s.kerb = false;
+      // the run-up, flight and landing of the jump (bots hold their line through it: no passing, no drifting)
+      for (const s of world.track) for (const c of crossings) {
+        if (!c.jump) continue;
+        const along = (s.x - c.x) * c.jump[0] + (s.z - c.z) * c.jump[1], across = (s.x - c.x) * -c.jump[1] + (s.z - c.z) * c.jump[0];
+        if (Math.abs(across) < 3 && along > -clear(c, J.margin) - 40 && along < clear(c, J.margin) + J.landLen + 4 && s.tx * c.jump[0] + s.tz * c.jump[1] > 0.9) s.jump = true;
+      }
+    },
     length: Math.round(length),
     stat: { value: String(o.corners ?? corners), label: 'corners' },
     bankDeg: 0, humps: [],
@@ -150,4 +199,20 @@ export const CORKSCREW = makeCircuit({
     [118, -296, 40], [140, -300, 42], [158, -294, 41.5], [165, -278, 39.5], [159, -258, 35.5], [169, -238, 31.5], [186, -214, 27], [202, -188, 22],
     [215, -150, 16], [215, -110, 12.5], [225, -75, 10], [245, -40, 8.5], [245, -10, 8], [225, 5, 8], [190, 2, 8]],
   spawns: [['Turn 2 hairpin', 0.08], ['The climb', 0.3], ['Corkscrew', 0.52], ['Downhill sweep', 0.65]],
+});
+
+// Pretzel Park: a 1 km pretzel of three loops on tarmac that crosses itself twice, both times at right angles on long
+// diagonal straights. Going one way through the left-hand crossroads it is flat (watch for traffic); through the
+// right-hand one, the diagonal out of the middle loop kicks up over the cross road and lands on a ramp beyond it.
+// The line is on the left loop's long side, heading up it.
+export const PRETZEL = makeCircuit({
+  id: 'pretzel', name: 'Pretzel Park', accent: '#e0892a', scale: 0.9,
+  blurb: 'A 1 km pretzel that crosses itself twice: a flat crossroads where you meet the traffic, and a jump clean over it.',
+  width: 11,
+  ctrl: [[-185, 10], [-182, 45], [-160, 62], [-130, 60], [-106, 36], [-88, 18], [-70, 0], [-52, -18], [-34, -36],
+    [-10, -50], [10, -50], [34, -36], [52, -18], [70, 0], [88, 18], [106, 36], [130, 60], [160, 62], [182, 45], [185, 10],
+    [182, -30], [160, -60], [130, -60], [106, -36], [88, -18], [70, 0], [52, 18], [34, 36], [10, 50], [-10, 50], [-34, 36],
+    [-52, 18], [-70, 0], [-88, -18], [-106, -36], [-130, -60], [-160, -62], [-182, -45], [-185, -25]],
+  jump: [70, 0, 1, 1],
+  spawns: [['Crossroads', 0.17], ['Jump', 0.33]],
 });

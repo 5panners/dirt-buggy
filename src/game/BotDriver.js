@@ -62,6 +62,12 @@ export class BotDriver {
     this.T = world.track; this.M = this.T.length;
     this.idx = 0; this.iErr = 0; this.stuck = 0; this.lat = 0; this.latTarget = 0; this.xtI = 0; this.usGov = 1;
     this._buildLine();
+    // flat crossroads (where the track crosses itself at grade): the sample index of each branch through it
+    this.crossroads = (world.map.crossings || []).filter((c) => !c.jump).map((c) => {
+      const near = this.T.filter((s) => Math.hypot(s.x - c.x, s.z - c.z) < 1.5).map((s) => s.i), ids = [];
+      for (const i of near) if (!ids.some((j) => Math.abs(j - i) < 20 || Math.abs(j - i) > this.M - 20)) ids.push(i);
+      return { x: c.x, z: c.z, ids };
+    });
     const pk = Math.min(vehicle.config.tires.front.peakFrictionY, vehicle.config.tires.rear.peakFrictionY);
     this.carGrip = (grip ?? ratio ?? 0.95) * pk;
     this.setSkill(skill);
@@ -226,6 +232,33 @@ export class BotDriver {
     }
   }
 
+  /**
+   * At a flat crossroads: a car on the crossing road that will get there first (or about when we do) has right of way,
+   * so arrive after it has cleared. Returns a speed cap (Infinity when the way is clear).
+   */
+  _giveWay(idx, v, others) {
+    if (!this.crossroads.length || !others) return Infinity;
+    const list = Array.isArray(others) ? others : [others], me = this.car.body.position, f = this.car.body.localDir(_f.set(0, 0, 1), _f);
+    const fx = f.x, fz = f.z;
+    let cap = Infinity;
+    for (const c of this.crossroads) {
+      let dist = Infinity;
+      for (const i of c.ids) { const d = ((i - idx + this.M) % this.M) * this.step; if (d < dist) dist = d; }
+      if (dist > 70 || dist < 4) continue;                                   // not coming up (or already in it: carry on)
+      const eta = dist / Math.max(v, 3);
+      for (const o of list) {
+        const op = o.body.position, ov = o.body.velocity, dx = c.x - op.x, dz = c.z - op.z, od = Math.hypot(dx, dz);
+        if (od > 70 || od < 1) continue;
+        const sp = Math.hypot(ov.x, ov.z); if (sp < 2) continue;
+        if ((ov.x * dx + ov.z * dz) / (sp * od) < 0.7) continue;                // not heading into the crossroads
+        if (Math.abs((ov.x * fx + ov.z * fz) / sp) > 0.6) continue;              // on our road (going our way or the other): traffic handles it
+        const oeta = od / sp;
+        if (oeta < eta + 0.25 && eta - oeta < 1.6) cap = Math.min(cap, Math.max(4, dist / (oeta + 1.1)));   // let it through first
+      }
+    }
+    return cap;
+  }
+
   // ---------------------------------------------------------------- driving
   /** call once per physics step before car.step(dt). others = the other cars (a vehicle, an array, or null). */
   drive(dt, others) {
@@ -289,6 +322,13 @@ export class BotDriver {
     if (drifting && Math.abs(car.telemetry.slipAngle || 0) > 0.8) { this.drift = null; this.driftSpins++; }   // gone too far: catch it
     if (drifting && this.drift && dr.t === 0) this.drifts++;
     if (this.latTarget === 0 && mkLat) this.latTarget = mkLat;
+    // a jump: no passing or drifting from the run-up to the landing, take it straight on the line, and leave room
+    // behind a car ahead so as not to land on it
+    if (T[idx].jump || T[(idx + Math.round(25 / this.step)) % M].jump) {
+      this.latTarget = 0; this.drift = null;
+      if (other && gap > 0 && gap < 30) cap = Math.min(cap, Math.max(18, other.speed - 2, v - (30 - gap) * 0.5));   // never too slow to clear it
+    }
+    cap = Math.min(cap, this._giveWay(idx, v, others));
     this.lat += Math.max(-dt * 4, Math.min(dt * 4, this.latTarget - this.lat));       // move sideways at up to 4 m/s
 
     // path tracking (Stanley-style): curvature feed-forward + heading error + cross-track error,
@@ -336,6 +376,8 @@ export class BotDriver {
     const steerCmd = steerAng / (cfg.steering.maxAngle * Math.PI / 180);
     this.usGov = Math.max(0.68, Math.min(1, this.usGov + (Math.abs(steerCmd) > 0.95 && v > 6 ? -0.5 : 0.25) * dt));
     if (this.drift && drifting) { this._driftInput(dt, v, beta, heading, cross, ff, want); return; }
+    // in the air: wheels straight along the direction of travel, so it lands without the tyres biting sideways
+    if (!car.wheels.some((w) => w.contact)) { car.setInput({ steer: Math.max(-1, Math.min(1, beta / (cfg.steering.maxAngle * Math.PI / 180))), throttle: Math.min(this.thr, 0.6), brake: 0, handbrake: 0, clutch: 0 }); return; }
     car.setInput({ steer: Math.max(-1, Math.min(1, steerCmd)), throttle: brk > 0 ? Math.min(this.thr, 0.1) : this.thr, brake: brk, handbrake: 0, clutch: 0 });
   }
 
@@ -392,6 +434,7 @@ export function collideCars(a, b) {
   const pa = a.body.position, pb = b.body.position;
   const La = a.config.body.dimensions.length, Lb = b.config.body.dimensions.length;
   if ((pa.x - pb.x) ** 2 + (pa.z - pb.z) ** 2 > ((La + Lb) / 2 + 1) ** 2) return 0;
+  if (Math.abs(pa.y - pb.y) > (a.config.body.dimensions.height + b.config.body.dimensions.height) / 2) return 0;   // one flying over the other
   a.body.localDir(_fa.set(0, 0, 1), _fa); b.body.localDir(_fb.set(0, 0, 1), _fb);
   const ra = a.config.body.dimensions.width / 2, rb = b.config.body.dimensions.width / 2;
   const sa = [-1, 0, 1].map((k) => k * (La / 2 - ra)), sb = [-1, 0, 1].map((k) => k * (Lb / 2 - rb));

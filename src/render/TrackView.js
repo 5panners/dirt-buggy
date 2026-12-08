@@ -254,6 +254,7 @@ export class TrackView {
     const pos = [], col = [], red = [0.78, 0.1, 0.1], white = [0.93, 0.93, 0.93];
     for (let i = 0; i < M; i++) {
       const a = T[i], b = T[(i + 1) % M];
+      if (!a.kerb || !b.kerb) continue;                       // (crossroads: no kerbs across the other road)
       const c = Math.floor(i / 2) % 2 ? red : white;
       for (const side of [1, -1]) {
         const q = [];
@@ -266,12 +267,39 @@ export class TrackView {
       }
     }
     this._tarmac();
+    this._ramps();
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     geo.computeVertexNormals();
     const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }));
     mesh.receiveShadow = true;
+    this.scene.add(mesh);
+  }
+
+  /** jump ramps (kicker / landing props): solid concrete blocks, their tops under the tarmac strip */
+  _ramps() {
+    const w = this.world, pos = [];
+    for (const p of w.props) {
+      if (p.type !== 'kicker' && p.type !== 'landing') continue;
+      const L = p.halfLen, H = p.halfW, at = (u, v) => [p.x + p.sin * u + p.cos * v, p.z + p.cos * u - p.sin * v];
+      const top = (u, v) => { const [x, z] = at(u, v); return [x, w.heightAt(x, z), z]; };
+      const low = (u, v) => { const [x, z] = at(u, v); return [x, w.heightAtGrid(x, z) - 0.3, z]; };
+      const quad = (a, b, c, d) => pos.push(...a, ...b, ...c, ...a, ...c, ...d);
+      const S = 40, cols = [-H + 0.01, -H + 0.7, 0, H - 0.7, H - 0.01];
+      for (let k = 0; k < S; k++) {
+        const u0 = -L + (2 * L * k) / S, u1 = -L + (2 * L * (k + 1)) / S;
+        for (let c = 0; c < cols.length - 1; c++) quad(top(u0, cols[c]), top(u0, cols[c + 1]), top(u1, cols[c + 1]), top(u1, cols[c]));
+        for (const v of [-H + 0.01, H - 0.01]) quad(low(u0, v), top(u0, v), top(u1, v), low(u1, v));   // the sides
+      }
+      if (p.type === 'kicker') for (let c = 0; c < cols.length - 1; c++) quad(low(L - 0.01, cols[c]), top(L - 0.01, cols[c]), top(L - 0.01, cols[c + 1]), low(L - 0.01, cols[c + 1]));   // the lip face
+    }
+    if (!pos.length) return;
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x8d8a82, roughness: 0.9, side: THREE.DoubleSide, flatShading: true }));
+    mesh.castShadow = true; mesh.receiveShadow = true;
     this.scene.add(mesh);
   }
 

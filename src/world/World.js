@@ -22,7 +22,7 @@ function propHeight(p, u, w) {
   // soften the side edges so wheel rays climbing a side don't snap
   const side = smoothstep(p.halfW, p.halfW - 0.6, Math.abs(w));
   switch (p.type) {
-    case 'kicker': return p.height * Math.pow(t, 1.6) * side;           // curved lip
+    case 'kicker': return p.height * Math.pow(t, p.curve ?? 1.6) * side;   // curved lip (curve 1 = a straight ramp)
     case 'landing': { // short steep lead-in (so undershooting isn't a wall), then long descending landing
       const d = u + p.halfLen, lead = p.lead ?? Math.max(3, p.height * 2), tt = clamp((d - lead) / (p.halfLen * 2 - lead), 0, 1);
       return p.height * (d < lead ? smoothstep(0, lead, d) : Math.pow(1 - tt, 1.25)) * side;
