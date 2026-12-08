@@ -269,8 +269,7 @@ class App {
       }
       if (v.body.position.y < -30) this.spawn(this.spawnNames[0]);
       const ev = this.lap.update(dt, v.body.position.x, v.body.position.z);
-      if (ev === 'start') this.hud.toast('Clock running', 1000);
-      else if (ev === 'lap') this._saveBest(), this.hud.toast(`Lap ${LapTimer.fmt(this.lap.last.time)}${this.lap.last.valid ? (this.lap.last.best ? ' · BEST' : '') : ' · invalid'}`, 3000);
+      if (ev === 'lap') this._saveBest(), this.hud.toast(`Lap ${LapTimer.fmt(this.lap.last.time)}${this.lap.last.valid ? (this.lap.last.best ? ' · BEST' : '') : ' · invalid'}`, 3000);
       else if (ev === 'invalid') this.hud.toast('Off the track: lap invalidated', 1500);
       if (v.telemetry.impact > 1.5) this.audio.thump(Math.min(1, v.telemetry.impact / 12));
     }
