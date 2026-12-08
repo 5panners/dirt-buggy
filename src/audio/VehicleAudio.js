@@ -1,9 +1,12 @@
 // Procedural WebAudio. A shared mixer (volumes saved in the browser) plus a complete sound model per car:
-//   engine (one whole engine cycle as a waveform, exhaust and intake noise pulsed with the firing, turbo whine), tyre squeal, loose-surface rumble,
+//   engine (slices of a recorded rev-up, SweepEngine.js; a synth until it has loaded or if it can't), intake noise,
+//   turbo whine, tyre squeal, loose-surface rumble,
 //   kerb rumble, wall scrape, wind (own car only), and one-shot impacts (landings, bumps, wall and car hits).
 // The player's car plays straight to the speakers; every opponent is its own voice, placed in space:
 // volume falls with distance, stereo pan follows its bearing, high frequencies roll off, and the pitch
 // shifts with the closing speed (Doppler).
+
+import { SweepEngine, analyseSweep } from './SweepEngine.js';
 
 export const AUDIO_DEFAULTS = {
   master: 0.5, engine: 1, tyres: 1, impacts: 1, wind: 1, opponents: 1, commentary: 1,
@@ -11,6 +14,7 @@ export const AUDIO_DEFAULTS = {
 };
 const KEY = 'dirtBuggy.audio';
 const SPEED_OF_SOUND = 343;
+const SWEEP_FILE = new URL('../../assets/engine-sweep.wav', import.meta.url);
 
 /**
  * One full engine cycle (two crank turns) as a waveform. The strong harmonics are the firing note (every cyl-th); the
@@ -52,6 +56,8 @@ export class VehicleAudio {
     this.shaperCurve = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; this.shaperCurve[i] = Math.tanh(x * 2.5); }
     this._applyMaster();
     this.player = new CarVoice(this, null, { spatial: false });
+    fetch(SWEEP_FILE).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status)))).then((b) => ctx.decodeAudioData(b))
+      .then((buf) => { this.sweep = analyseSweep(buf); }).catch((e) => console.warn('engine recording not loaded, using the synth', e));
   }
 
   _applyMaster() {
@@ -175,7 +181,8 @@ class CarVoice {
     const shaper = ctx.createWaveShaper(); shaper.curve = mixer.shaperCurve; shaper.oversample = '2x';
     this.cycle = ctx.createOscillator(); this.cycle.setPeriodicWave(engineWave(ctx, cyl));
     this.drive = ctx.createGain(); this.drive.gain.value = 0.8;
-    this.cycle.connect(this.drive).connect(shaper).connect(peak(115, 1.1, 6)).connect(peak(420, 1.4, 4)).connect(peak(1250, 1.8, 3)).connect(this.engFilter).connect(this.engGain);
+    this.cycle.connect(this.drive).connect(shaper).connect(peak(115, 1.1, 6)).connect(peak(420, 1.4, 4)).connect(peak(1250, 1.8, 3)).connect(this.engFilter);
+    this.synthOut = ctx.createGain(); this.engFilter.connect(this.synthOut).connect(this.engGain); this.recorded = null;
     // exhaust roar: noise that gusts once per firing
     this.roarFilter = ctx.createBiquadFilter(); this.roarFilter.type = 'bandpass'; this.roarFilter.Q.value = 0.7;
     this.roarGain = ctx.createGain(); this.roarGain.gain.value = 0.3;
@@ -243,6 +250,7 @@ class CarVoice {
     }
     this._silent = false;
     const dop = (sp ? sp.doppler : 1) * this.detune;
+    if (!this.recorded && m.sweep) { this.recorded = new SweepEngine(ctx, m.sweep, this.engGain); this.synthOut.gain.value = 0; }
     const e = vehicle.drivetrain.engine, cyl = vehicle.config.engine.cylinders || 4, rpm = e.rpm, load = Math.max(0, e.effectiveThrottle ?? 0);
     const fire = (rpm / 60) * (cyl / 2) * dop, red = vehicle.config.engine.redlineRPM;
     const idle = vehicle.config.engine.idleRPM || 1000, revs = Math.max(0, Math.min(1, (rpm - idle) / (red - idle)));
@@ -255,6 +263,7 @@ class CarVoice {
     this.engFilter.frequency.setTargetAtTime(Math.min(ctx.sampleRate * 0.45, 380 + rpm * 0.28 + load * 1900), t, k);
     const top = 1 + 0.85 * Math.max(0, revs - 0.5) * 2;                              // makes up for the level lost at high revs
     this.engGain.gain.setTargetAtTime((0.16 + load * 0.09 - Math.min(0.5, revs) * 0.08) * top * S.engine * (sp ? 0.85 : 1), t, k);
+    this.recorded?.update(revs, load, rpm, dop);
     this.intakeFilter.frequency.setTargetAtTime((400 + rpm * 0.4) * dop, t, k);
     this.intakeGain.gain.setTargetAtTime(load * 0.05 * (rpm / red) * S.engine, t, k);
     if (this.turbo) { this.whine.frequency.setTargetAtTime((1400 + rpm * 0.95) * dop, t, k); this.whineGain.gain.setTargetAtTime(load * 0.014 * Math.min(1, rpm / (red * 0.6)) * S.engine, t, 0.08); }

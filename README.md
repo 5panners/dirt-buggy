@@ -62,9 +62,10 @@ Gamepads work too (same default mapping as the Vehicle Sim).
 
 ## Engine sound
 
-Generated, no sound files (`src/audio/VehicleAudio.js`). One oscillator plays a whole engine cycle (firing harmonics
-plus weaker ones between them for the burble) through soft clipping and fixed exhaust resonances, with noise gusting
-once per firing, a little speed wander at idle, and a low-pass that opens with revs and throttle.
+`assets/engine-sweep.wav` is a supplied recording of an engine revving up (`engine_mid.mp3`). `src/audio/SweepEngine.js`
+finds its firing pulses and, for the current revs, plays overlapping ~45 ms slices from the part of the sweep nearest
+that pitch (78 Hz at idle to 225 Hz at the redline), picked at random so nothing loops. A synth engine plays until the
+file has loaded, or if it can't.
 
 ## Where it comes from
 
