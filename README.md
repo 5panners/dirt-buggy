@@ -63,8 +63,8 @@ Gamepads work too (same default mapping as the Vehicle Sim).
 ## Engine sound
 
 Two loops made from supplied recordings. `assets/engine.wav`: 6 s of a steady ~55 Hz note (`car_engine2.mp3`).
-`assets/engine-high.wav`: 5 s built from the top of a rev-up (`car_engine1.wav`), its pitch flattened to 110 Hz and
-shuffled in overlapping slices. Both play at the same engine note (rising with the revs), cross-fading from the first
+`assets/engine-high.wav`: a 2 s loop of a harder note centred on ~105 Hz (`car_engine3.wav`).
+Both play at the same engine note (rising with the revs), cross-fading from the first
 to the second between 40% and 75% of the rev range. The old synth plays until they load, or if they can't.
 
 ## Where it comes from

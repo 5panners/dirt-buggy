@@ -13,7 +13,7 @@ export const AUDIO_DEFAULTS = {
 const KEY = 'dirtBuggy.audio';
 const SPEED_OF_SOUND = 343;
 const ENGINE_FILES = ['engine.wav', 'engine-high.wav'].map((f) => new URL(`../../assets/${f}`, import.meta.url));
-const BASE_HZ = 55, HIGH_HZ = 110;                      // the engine note recorded in each
+const BASE_HZ = 55, HIGH_HZ = 105;                      // the engine note recorded in each
 // the base loop's playback speed at idle, at mid revs and at the redline (this sets the engine note for both loops)
 const RATE_IDLE = 0.95, RATE_MID = 2.07, RATE_RED = 2.55;
 
@@ -247,7 +247,7 @@ class CarVoice {
       this.sample.playbackRate.setTargetAtTime(rate * dop, t, k);
       this.high.playbackRate.setTargetAtTime(rate * (BASE_HZ / HIGH_HZ) * dop, t, k);   // the same engine note
       this.baseGain.gain.setTargetAtTime(Math.cos(mix * Math.PI / 2), t, k);
-      this.highGain.gain.setTargetAtTime(1.3 * Math.sin(mix * Math.PI / 2), t, k);   // 1.3: that file is a little quieter
+      this.highGain.gain.setTargetAtTime(Math.sin(mix * Math.PI / 2), t, k);
       // muffled off the throttle, open on it
       this.engFilter.frequency.setTargetAtTime(Math.min(ctx.sampleRate * 0.45, 7000, 900 + rpm * 0.5 + load * 5000), t, k);
     } else this.engFilter.frequency.setTargetAtTime(250 + rpm * 0.25 + load * 1800, t, k);
