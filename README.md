@@ -76,7 +76,8 @@ Every part of it can be tuned on the **Engine** tab of the Esc panel: recording 
 redline and how it climbs, volume (overall, idle, on throttle, at high revs), tone (brightness, resonance, bass,
 presence, grit), slice length, intake hiss and turbo whine. **Listen** plays your engine at set revs, a rev sweep or
 throttle blips while the game is paused. Settings are kept in the browser (`dirtBuggy.engineTune`); the defaults are
-`ENGINE_TUNE_DEFAULTS` in `src/audio/VehicleAudio.js`.
+`ENGINE_TUNE_DEFAULTS` in `src/audio/VehicleAudio.js`. The synth follows the same settings
+(each relative to its default), except slice length.
 
 ## Where it comes from
 

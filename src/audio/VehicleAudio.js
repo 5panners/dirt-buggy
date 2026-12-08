@@ -6,7 +6,7 @@
 // volume falls with distance, stereo pan follows its bearing, high frequencies roll off, and the pitch
 // shifts with the closing speed (Doppler).
 
-import { RecordedEngine, analyseEngine, RECORDING } from './RecordedEngine.js';
+import { RecordedEngine, analyseEngine, RECORDING, gritCurve, pitchAt } from './RecordedEngine.js';
 
 export const AUDIO_DEFAULTS = {
   master: 0.5, engine: 1, tyres: 1, impacts: 1, wind: 1, opponents: 1, commentary: 1,
@@ -237,7 +237,12 @@ class CarVoice {
     this.cycle = ctx.createOscillator(); this.cycle.setPeriodicWave(engineWave(ctx, cyl));
     this.drive = ctx.createGain(); this.drive.gain.value = 0.8;
     this.cycle.connect(this.drive).connect(shaper).connect(peak(115, 1.1, 6)).connect(peak(420, 1.4, 4)).connect(peak(1250, 1.8, 3)).connect(this.engFilter);
-    this.synthOut = ctx.createGain(); this.engFilter.connect(this.synthOut).connect(this.engGain); this.recorded = null;
+    this.synthOut = ctx.createGain(); this.recorded = null;
+    // the Engine tab's grit, bass and presence, for the synth (flat at the default settings)
+    this.sShaper = ctx.createWaveShaper(); this.sGrit = 0;
+    this.sBass = ctx.createBiquadFilter(); this.sBass.type = 'lowshelf'; this.sBass.frequency.value = 160;
+    this.sPresence = peak(2500, 0.8, 0);
+    this.engFilter.connect(this.sShaper).connect(this.sBass).connect(this.sPresence).connect(this.synthOut).connect(this.engGain);
     // exhaust roar: noise that gusts once per firing
     this.roarFilter = ctx.createBiquadFilter(); this.roarFilter.type = 'bandpass'; this.roarFilter.Q.value = 0.7;
     this.roarGain = ctx.createGain(); this.roarGain.gain.value = 0.3;
@@ -311,13 +316,20 @@ class CarVoice {
     const e = vehicle.drivetrain.engine, cyl = vehicle.config.engine.cylinders || 4, rpm = e.rpm, load = Math.max(0, e.effectiveThrottle ?? 0);
     const fire = (rpm / 60) * (cyl / 2) * dop, red = vehicle.config.engine.redlineRPM;
     const idle = vehicle.config.engine.idleRPM || 1000, revs = Math.max(0, Math.min(1, (rpm - idle) / (red - idle)));
-    this.cycle.frequency.setTargetAtTime(fire / cyl, t, k);
-    this.pulse.frequency.setTargetAtTime(fire, t, k);
+    // the synth follows the Engine tab too: each setting counts relative to its default, so the defaults leave it as it was
+    const D = ENGINE_TUNE_DEFAULTS, sPitch = pitchAt(T, revs) / pitchAt(D, revs);
+    const bright = (u) => u.brightIdle + rpm * u.brightRevs + load * u.brightThrottle, sBright = bright(T) / bright(D);
+    this.cycle.frequency.setTargetAtTime((fire / cyl) * sPitch, t, k);
+    this.pulse.frequency.setTargetAtTime(fire * sPitch, t, k);
+    this.engFilter.Q.value = 0.9 * (T.resonance / D.resonance);
+    if (T.grit !== this.sGrit) { this.sGrit = T.grit; this.sShaper.curve = gritCurve(T.grit); }
+    this.sBass.gain.value = T.bass - D.bass;
+    this.sPresence.gain.value = T.presence - D.presence; this.sPresence.frequency.value = T.presenceHz;
     this.jitter.gain.setTargetAtTime(1400 - 1100 * revs, t, 0.1);                       // cents per unit of noise
-    this.drive.gain.setTargetAtTime(0.55 + load * 0.75, t, k);                           // harder, grittier on the throttle
+    this.drive.gain.setTargetAtTime((0.55 + load * 0.75) * (1 + T.grit * 3), t, k);                           // harder, grittier on the throttle
     this.roarFilter.frequency.setTargetAtTime(220 + rpm * 0.13, t, k);
     this.roarGain.gain.setTargetAtTime(0.22 + load * 0.5 + revs * 0.15, t, k);
-    this.engFilter.frequency.setTargetAtTime(Math.min(ctx.sampleRate * 0.45, 380 + rpm * 0.28 + load * 1900), t, k);
+    this.engFilter.frequency.setTargetAtTime(Math.min(ctx.sampleRate * 0.45, (380 + rpm * 0.28 + load * 1900) * sBright), t, k);
     const top = 1 + 0.85 * T.revsBoost * Math.max(0, revs - 0.5) * 2;               // makes up for the level lost at high revs
     const idleLevel = 1 + (T.idleVolume - 1) * Math.max(0, 1 - revs / 0.15);         // the Idle volume setting, faded out by 15% revs
     this.engGain.gain.setTargetAtTime(Math.max(0, 0.16 + load * 0.09 * T.throttleBoost - Math.min(0.5, revs) * 0.08) * top * idleLevel * T.volume * S.engine * (sp ? 0.85 : 1), t, k);

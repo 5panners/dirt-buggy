@@ -74,7 +74,7 @@ export class RacePanel {
         knob('presence', 'Presence', -12, 12, 1, db),
         knob('presenceHz', 'Presence at', 400, 8000, 100, hz),
         knob('grit', 'Grit', 0, 1, 0.05, pct),
-        knob('slice', 'Slice length', 20, 300, 5, (v) => `${v} ms`, 'Texture (recording)'),
+        knob('slice', 'Slice length', 20, 300, 5, (v) => `${v} ms`, 'Texture (recording only)'),
         knob('intake', 'Intake hiss', 0, 3, 0.1, pct, 'Extras'),
         knob('turbo', 'Turbo whine', 0, 3, 0.1, pct),
         { id: 'reset', button: true, label: () => 'Reset engine sound', act: () => { app.audio.resetTune(); hear(); this.render(); } },

@@ -70,7 +70,7 @@ class Layer {
 }
 
 /** the soft-clipping curve for the Grit setting (0 = none) */
-function gritCurve(grit) {
+export function gritCurve(grit) {
   if (grit <= 0) return null;
   const k = 1 + grit * 12, c = new Float32Array(1024), n = Math.tanh(k);
   for (let i = 0; i < 1024; i++) { const x = i / 511.5 - 1; c[i] = Math.tanh(x * k) / n; }
