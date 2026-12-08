@@ -172,6 +172,7 @@ class App {
   }
 
   restartRace() {
+    this.trackView.crowd?.calm();
     const slot = this.race.start();
     this.placeCar(slot.x, slot.z, slot.yaw);
     this.lights.begin();
@@ -181,6 +182,7 @@ class App {
   }
 
   endRace(silent = false) {
+    this.trackView.crowd?.calm();
     if (!this.race) return;
     for (const b of this.race.bots) { b.view.group.removeFromParent(); b.view.blob.removeFromParent(); b.view.pool.removeFromParent(); this.audio.dropVoice(b); }
     this.race.dispose(); this.race = null;
@@ -248,6 +250,7 @@ class App {
         for (const b of race.bots) if (b.vehicle.body.position.y < -30) b.driver.placeAt(b.driver.idx);
         for (const e of race.update(dt)) {
           if (e.type === 'finish' && !e.car.isPlayer && e.place === 1) this.hud.toast(`${e.car.name} wins!`, 2000);
+          if (e.type === 'finish' && e.car.isPlayer && e.place === 1 && race.bots.length) { this.trackView.crowd?.win(); this.hud.toast('YOU WIN!', 3000); }
           if (e.type === 'over') this.hud.showResults(race.resultsHtml());
         }
       }
@@ -273,6 +276,7 @@ class App {
       this.exhaust.update(dt, this.camera, cars);
       this.roost.update(dt, cars);
       this.ruts.update(cars, this.world);
+      if (this.trackView.crowd) this.audio.crowd(this.trackView.crowd.update(dt, cars.map((c) => c.vehicle)));
     }
     if (wc) this.audio.scrape = Math.max(this.audio.scrape || 0, wc.scrape);
     this.rig.update(dt, v, inp.buttons.lookBack);

@@ -113,6 +113,26 @@ export class VehicleAudio {
     } catch { /* speech not available */ }
   }
   toggleMute() { this.set('muted', !this.settings.muted); return this.settings.muted; }
+  /** the grandstand's roar, 0..1: a wash of voices that swells and wavers, with whistles when it's wild */
+  crowd(level) {
+    if (!this.ctx) return;
+    const ctx = this.ctx, t = ctx.currentTime;
+    if (!this._crowd) {
+      const gain = ctx.createGain(); gain.gain.value = 0; gain.connect(this.carBus);
+      const voice = (f, q, g) => { const bp = ctx.createBiquadFilter(), v = ctx.createGain(); bp.type = 'bandpass'; bp.frequency.value = f; bp.Q.value = q; v.gain.value = g; this.noise().connect(bp).connect(v).connect(gain); return { bp, v }; };
+      this._crowd = { gain, voices: [voice(550, 1.4, 1), voice(1100, 2, 0.7), voice(2400, 3, 0.25)], whistle: 0 };
+    }
+    const c = this._crowd;
+    c.gain.gain.setTargetAtTime(level * level * 0.5 + level * 0.08, t, 0.15);
+    c.voices.forEach((v, i) => v.bp.frequency.setTargetAtTime([550, 1100, 2400][i] * (0.85 + Math.random() * 0.3), t, 0.2));
+    if (level > 0.6 && t > c.whistle) {
+      c.whistle = t + 0.25 + Math.random() * 0.7;
+      const o = ctx.createOscillator(), g = ctx.createGain(), f = 1800 + Math.random() * 1400;
+      o.frequency.setValueAtTime(f, t); o.frequency.linearRampToValueAtTime(f * (0.8 + Math.random() * 0.5), t + 0.3);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.035, t + 0.05); g.gain.linearRampToValueAtTime(0.0001, t + 0.32);
+      o.connect(g).connect(this.carBus); o.start(t); o.stop(t + 0.35);
+    }
+  }
   /** the game is paused (menu open): the cars fall silent, previews still play */
   setPaused(p) {
     if (!this.ctx || p === this.paused) return; this.paused = p;

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Crowd } from './Crowd.js';
 import { SURFACES, SURF } from '../world/Surfaces.js';
 import { valueNoise } from '../world/noise.js';
 
@@ -218,22 +219,13 @@ export class TrackView {
     this.stand = { x: sx, z: sz, dirx, dirz, len };
     const g = new THREE.Group();
     const concrete = new THREE.MeshStandardMaterial({ color: 0xb9b6ae, roughness: 0.9 });
-    const seatCols = [0xc1272d, 0xf2f2f2, 0x1f4e9c];
-    const crowdGeo = new THREE.BoxGeometry(0.45, 0.9, 0.35), crowd = [];
+    const seats = [];
     for (let r = 0; r < 12; r++) {
       const step = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.5 + r * 0.5, len), concrete);
       step.position.set(-r * 1.0, (0.5 + r * 0.5) / 2, 0); step.castShadow = step.receiveShadow = true; g.add(step);
-      for (let z = -len / 2 + 1; z < len / 2; z += 0.6) if (Math.random() < 0.55) crowd.push([-r * 1.0, 0.5 + r * 0.5 + 0.45, z + (Math.random() - 0.5) * 0.2]);
+      for (let z = -len / 2 + 1; z < len / 2; z += 0.6) if (Math.random() < 0.55) seats.push([-r * 1.0, 0.5 + r * 0.5, z + (Math.random() - 0.5) * 0.2]);
     }
-    const people = new THREE.InstancedMesh(crowdGeo, new THREE.MeshStandardMaterial({ roughness: 0.8 }), crowd.length);
-    const d = new THREE.Object3D(), c = new THREE.Color();
-    crowd.forEach((p, i) => {
-      d.position.set(...p); d.updateMatrix(); people.setMatrixAt(i, d.matrix);
-      c.setHSL(Math.random(), 0.5 + Math.random() * 0.4, 0.35 + Math.random() * 0.35);
-      if (Math.random() < 0.3) c.setHex(seatCols[(Math.random() * 3) | 0]);
-      people.setColorAt(i, c);
-    });
-    g.add(people);
+    this.crowd = new Crowd(g, this.stand, seats);
     const roof = new THREE.Mesh(new THREE.BoxGeometry(15, 0.3, len + 4), new THREE.MeshStandardMaterial({ color: 0xdedede, roughness: 0.6, metalness: 0.2 }));
     roof.position.set(-5.5, 10.5, 0); roof.castShadow = true; g.add(roof);
     for (let z = -len / 2; z <= len / 2; z += 20) { const col = new THREE.Mesh(new THREE.BoxGeometry(0.4, 10.5, 0.4), concrete); col.position.set(-11.5, 5.25, z); col.castShadow = true; g.add(col); }

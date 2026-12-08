@@ -61,6 +61,11 @@ no calibration for this track and learn the Rascal's grip as they drive. `node t
 headless race.
 Gamepads work too (same default mapping as the Vehicle Sim).
 
+## Crowd
+
+The grandstand (`src/render/Crowd.js`) stands up and waves as cars come by, the cheer following them along the stand.
+Win a race and the whole stand goes wild for 25 seconds, with flags, confetti, whistles and a roar.
+
 ## Engine sound
 
 `assets/engine-idle.wav` is a supplied idle recording (`idle4.idle2.mp3`, ~60 Hz). `src/audio/RecordedEngine.js` finds
