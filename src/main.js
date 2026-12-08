@@ -185,17 +185,30 @@ class App {
     this.trackView.crowd?.calm();
     if (!this.race) return;
     for (const b of this.race.bots) { b.view.group.removeFromParent(); b.view.blob.removeFromParent(); b.view.pool.removeFromParent(); this.audio.dropVoice(b); }
+    this.audio.dropVoice(this.race.player);
     this.race.dispose(); this.race = null;
+    if (this.watched) { this.watched = null; this.rig.snap = true; this.rig.trackside = null; }
     this.lights.phase = 'idle'; this.lights.lit = 0;
     this.hud.setRace(null); this.hud.setLights(0, false); this.hud.hideResults();
     if (!silent) this.hud.toast('Race ended');
+  }
+
+  /** V: move the camera to the next car in the race (you, then each bot). You keep driving yours. */
+  watchNext() {
+    const bots = this.race?.bots;
+    if (!bots?.length) { this.hud.toast('No other cars to watch (O starts a race)', 1600); return; }
+    this.watched = bots[bots.indexOf(this.watched) + 1] || null;
+    if (this.watched) this.audio.dropVoice(this.watched);               // it gets the close-up engine voice instead
+    this.rig.snap = true; this.rig.trackside = null;
+    this.hud.toast(this.watched ? `Watching ${this.watched.name} (V next car)` : 'Back to your car', 1600);
   }
 
   _keys() {
     addEventListener('keydown', (e) => {
       if (e.code === 'Tab') { e.preventDefault(); this.dev.toggle(); return; }
       if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT') return;
-      if (e.code === 'KeyO') { if (this.race && !this.race.over) this.endRace(); else this.startRace(); }
+      if (e.code === 'KeyV') { if (!e.repeat && this.started && !this.racePanel.isOpen) this.watchNext(); }
+      else if (e.code === 'KeyO') { if (this.race && !this.race.over) this.endRace(); else this.startRace(); }
       else if (e.code === 'KeyK') {
         const rs = this.raceSettings, i = (rs.skill + 1) % BOT_SKILLS.length;
         this.raceSettings = { ...rs, skill: i }; this.race?.setSkill(i);
@@ -279,19 +292,20 @@ class App {
       if (this.trackView.crowd) this.audio.crowd(this.trackView.crowd.update(dt, cars.map((c) => c.vehicle)));
     }
     if (wc) this.audio.scrape = Math.max(this.audio.scrape || 0, wc.scrape);
-    this.rig.update(dt, v, inp.buttons.lookBack);
-    this.gfx.update(paused ? 0 : dt, v);
+    const cam = this.watched?.vehicle || v;                              // the car the camera (and your ears) are on
+    this.rig.update(dt, cam, inp.buttons.lookBack);
+    this.gfx.update(paused ? 0 : dt, cam);
     this.trackView.sky.position.copy(this.camera.position);
     this.hud.update(dt, v, this.lap);
     this.dev.update(dt);
     if (!paused) {
-      this.audio.update(v, false);
-      if (this.race) {                                     // the five nearest bots are heard, placed around you
-        const p0 = v.body.position, d2 = (b) => (b.vehicle.body.position.x - p0.x) ** 2 + (b.vehicle.body.position.z - p0.z) ** 2;
-        const near = [...this.race.bots].sort((a, b) => d2(a) - d2(b)).slice(0, 5);
-        this.audio.updateOthers(v, near.map((b, i) => ({ key: b, vehicle: b.vehicle, index: i })));
-        const keep = new Set([...this.race.bots].sort((a, b) => d2(a) - d2(b)).slice(0, 8));
-        for (const b of this.race.bots) if (!keep.has(b)) this.audio.dropVoice(b);   // don't keep fourteen engines running
+      this.audio.update(cam, cam !== v);
+      if (this.race) {                                     // the five nearest other cars are heard, placed around the camera's car
+        const p0 = cam.body.position, d2 = (b) => (b.vehicle.body.position.x - p0.x) ** 2 + (b.vehicle.body.position.z - p0.z) ** 2;
+        const others = [this.race.player, ...this.race.bots].filter((c) => c.vehicle !== cam).sort((a, b) => d2(a) - d2(b));
+        this.audio.updateOthers(cam, others.slice(0, 5).map((c, i) => ({ key: c, vehicle: c.vehicle, index: i })));
+        const keep = new Set(others.slice(0, 8));
+        for (const c of [this.race.player, ...this.race.bots]) if (!keep.has(c)) this.audio.dropVoice(c);   // don't keep fourteen engines running
       }
       const t = v.telemetry;
       let rough = 0;
