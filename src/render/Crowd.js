@@ -5,7 +5,7 @@
 import * as THREE from 'three';
 
 const SEAT_COLS = [0xc1272d, 0xf2f2f2, 0x1f4e9c], SKIN = [0xf1c9a5, 0xd9a77a, 0xa9714b, 0x6e4630];
-const CONFETTI = 900, WIN_SECONDS = 25;
+const CONFETTI = 900, WIN_SECONDS = 25, LEAD = 1.0;   // LEAD: how many seconds early they react to a car coming
 const pick = (a) => a[(Math.random() * a.length) | 0];
 
 export class Crowd {
@@ -54,7 +54,10 @@ export class Crowd {
     const { x, z, dirx, dirz, len } = this.stand, near = [];
     for (const v of cars) {
       const dx = v.body.position.x - x, dz = v.body.position.z - z, u = dx * dirx + dz * dirz, along = -dx * dirz + dz * dirx;
-      if (u > -5 && u < 45 && Math.abs(along) < len / 2 + 25 && v.speed > 2) near.push([along, Math.min(1, 0.35 + v.speed / 28) * Math.min(1, (45 - u) / 20)]);
+      if (u < -5 || u > 45 || v.speed <= 2) continue;
+      const vel = v.body.velocity, run = vel ? -vel.x * dirz + vel.z * dirx : 0, loud = Math.min(1, 0.35 + v.speed / 28) * Math.min(1, (45 - u) / 20);
+      // people where the car is, and where it will be shortly, so they're up and cheering as it arrives
+      for (const ahead of [0, LEAD / 2, LEAD]) { const at = along + run * ahead; if (Math.abs(at) < len / 2 + 25) near.push([at, loud]); }
     }
     const wild = this.winT > 0 ? Math.min(1, this.winT / 3) : 0;
     let moving = wild > 0, total = 0;
