@@ -1,15 +1,10 @@
-// Engine sound from two recordings: an idle (assets/engine-idle.wav) and a steady higher-revs one
-// (assets/engine-constant.wav). Each is sped up or down to follow the revs, and the idle fades into the other as the
-// revs rise. They are played as short slices taken from anywhere in the recording, so there is no loop to hear. Every
-// slice starts on a firing pulse and follows the last one a whole number of pulses later, so they join without flutter.
+// Engine sound from one idle recording (assets/engine-idle.wav), sped up to follow the revs across the whole range.
+// It is played as short slices taken from anywhere in the recording, so there is no loop to hear. Every slice starts
+// on a firing pulse and follows the last one a whole number of pulses later, so they join without flutter.
 
-export const RECORDINGS = {                 // the engine note (Hz) of each, measured from its spectrum; where to start (s)
-  idle: { file: 'engine-idle.wav', hz: 60.5, start: 0 },
-  run: { file: 'engine-constant.wav', hz: 183, start: 0.25 },
-};
+export const RECORDING = { file: 'engine-idle.wav', hz: 60.5, start: 0 };   // its engine note (Hz), from its spectrum
 const SLICE = 0.09;                                            // a slice lasts about twice this (s)
 const NOTE = [[0, 88], [0.12, 112], [0.5, 170], [1, 240]];   // the note to play: [place in the rev range, Hz]
-const IDLE_FULL = 0.08, IDLE_GONE = 0.3;                     // the idle recording fades out between these revs
 
 function lerpTable(table, x) {
   if (x <= table[0][0]) return table[0][1];
@@ -77,23 +72,19 @@ class Layer {
 }
 
 export class RecordedEngine {
-  /** recordings: { run, idle? } from analyseEngine */
-  constructor(ctx, recordings, out) {
+  constructor(ctx, recording, out) {
     this.ctx = ctx;
     this.filter = ctx.createBiquadFilter(); this.filter.type = 'lowpass'; this.filter.Q.value = 0.7;
     this.bus = ctx.createGain(); this.bus.gain.value = 2.6;
     this.presence = ctx.createBiquadFilter(); this.presence.type = 'peaking'; this.presence.frequency.value = 2500; this.presence.Q.value = 0.8; this.presence.gain.value = 4;
     this.filter.connect(this.presence).connect(this.bus).connect(out);
-    this.run = new Layer(ctx, recordings.run, this.filter);
-    this.idle = recordings.idle ? new Layer(ctx, recordings.idle, this.filter) : null;
+    this.layer = new Layer(ctx, recording, this.filter);
   }
 
   /** call every frame. revs 0..1, dop = Doppler and per-car pitch */
   update(revs, load, rpm, dop) {
     const { ctx } = this, note = lerpTable(NOTE, revs) * dop;
     this.filter.frequency.setTargetAtTime(Math.min(ctx.sampleRate * 0.45, 4500 + rpm * 0.6 + load * 5000), ctx.currentTime, 0.05);   // a little softer off the throttle
-    const w = this.idle ? Math.min(1, Math.max(0, (IDLE_GONE - revs) / (IDLE_GONE - IDLE_FULL))) : 0;   // how much idle
-    this.run.update(note, Math.sin((1 - w) * Math.PI / 2));     // equal-power cross-fade
-    this.idle?.update(note * this.idle.recording.hz / NOTE[0][1], Math.sin(w * Math.PI / 2));   // idle plays as recorded at idle
+    this.layer.update(note * this.layer.recording.hz / NOTE[0][1], 1);   // plays as recorded at idle, faster above
   }
 }

@@ -62,11 +62,9 @@ Gamepads work too (same default mapping as the Vehicle Sim).
 
 ## Engine sound
 
-Two supplied recordings: `assets/engine-idle.wav` (an idle, `idle4.idle2.mp3`, ~60 Hz) and `assets/engine-constant.wav`
-(5.6 s held at steady revs, `engine_constant.wav`, ~183 Hz). `src/audio/RecordedEngine.js` finds the firing pulses in
-each and plays overlapping slices from random places in them, pitched to follow the revs, so nothing loops. The idle
-plays near idle and cross-fades into the other by about 30% revs. A synth engine plays until the files have loaded, or
-if they can't.
+`assets/engine-idle.wav` is a supplied idle recording (`idle4.idle2.mp3`, ~60 Hz). `src/audio/RecordedEngine.js` finds
+its firing pulses and plays overlapping slices from random places in it, sped up to follow the revs (as recorded at
+idle, about 2.7× at the redline), so nothing loops. A synth engine plays until the file has loaded, or if it can't.
 
 ## Where it comes from
 

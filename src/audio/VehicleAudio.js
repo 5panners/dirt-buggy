@@ -6,7 +6,7 @@
 // volume falls with distance, stereo pan follows its bearing, high frequencies roll off, and the pitch
 // shifts with the closing speed (Doppler).
 
-import { RecordedEngine, analyseEngine, RECORDINGS } from './RecordedEngine.js';
+import { RecordedEngine, analyseEngine, RECORDING } from './RecordedEngine.js';
 
 export const AUDIO_DEFAULTS = {
   master: 0.5, engine: 1, tyres: 1, impacts: 1, wind: 1, opponents: 1, commentary: 1,
@@ -55,11 +55,9 @@ export class VehicleAudio {
     this.shaperCurve = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; this.shaperCurve[i] = Math.tanh(x * 2.5); }
     this._applyMaster();
     this.player = new CarVoice(this, null, { spatial: false });
-    const load = (name) => fetch(new URL(`../../assets/${RECORDINGS[name].file}`, import.meta.url))
+    fetch(new URL(`../../assets/${RECORDING.file}`, import.meta.url))
       .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status)))).then((b) => ctx.decodeAudioData(b))
-      .then((buf) => analyseEngine(buf, RECORDINGS[name]));
-    Promise.all([load('run'), load('idle').catch((e) => { console.warn('idle recording not loaded', e); return null; })])
-      .then(([run, idle]) => { this.recording = { run, idle }; }).catch((e) => console.warn('engine recording not loaded, using the synth', e));
+      .then((buf) => { this.recording = analyseEngine(buf, RECORDING); }).catch((e) => console.warn('engine recording not loaded, using the synth', e));
   }
 
   _applyMaster() {
