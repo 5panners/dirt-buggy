@@ -62,11 +62,9 @@ Gamepads work too (same default mapping as the Vehicle Sim).
 
 ## Engine sound
 
-Two loops from supplied recordings: `assets/engine-idle.wav` (2 s, `engine_idl.mp3`) and `assets/engine-mid.wav`
-(8 s, `engine_mid.mp3`: a rev-up straightened to a steady 150 Hz, then rebuilt from 0.14 s slices in random order so
-it doesn't audibly repeat). The idle loop plays at its natural pitch at idle
-and cross-fades to the mid loop between 6% and 32% of the rev range; both follow the same engine note (56 Hz at idle,
-150 at mid revs, 215 at the redline), louder and brighter on the throttle. The old synth plays until they load.
+Generated, no sound files (`src/audio/VehicleAudio.js`). One oscillator plays a whole engine cycle (firing harmonics
+plus weaker ones between them for the burble) through soft clipping and fixed exhaust resonances, with noise gusting
+once per firing, a little speed wander at idle, and a low-pass that opens with revs and throttle.
 
 ## Where it comes from
 
@@ -78,7 +76,7 @@ The physics and the buggy are copied from the Vehicle Sim (`../Vehicle Sim`), no
 | `src/vehicles/presets.js` | `BASE`/`makeVehicle` plus the Rascal XR Buggy only |
 | `src/world/World.js`, `Surfaces.js`, `noise.js` | unchanged apart from the default map |
 | `src/render/CarView.js`, `CameraRig.js`, `Effects.js`, `Roost.js`, `Ruts.js`, `Exhaust.js`, `batch.js`, `lighting.js` | unchanged (no Follow camera) |
-| `src/input/InputManager.js`, `src/audio/VehicleAudio.js`, `src/game/LapTimer.js` | unchanged apart from storage keys (`dirtBuggy.*`) |
+| `src/input/InputManager.js`, `src/audio/VehicleAudio.js`, `src/game/LapTimer.js` | storage keys changed, a new engine sound (`dirtBuggy.*`) |
 
 New for Dirt Buggy: `src/world/oval.js` and `circuits.js` (the tracks), `src/ui/CircuitSelect.js` (the cards), `src/render/TrackView.js` (ground, walls, fence, gantry, grandstand,
 lights, trees), `src/ui/Hud.js`, `src/ui/DevPanel.js`, `src/game/Race.js`, `src/ui/RacePanel.js`, `src/main.js`.

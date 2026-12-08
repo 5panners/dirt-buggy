@@ -1,6 +1,5 @@
-// WebAudio. A shared mixer (volumes saved in the browser) plus a complete sound model per car:
-//   engine (loops of a real engine, assets/engine-idle.wav and engine-mid.wav, sped up with the revs; synth oscillators until it has loaded
-//   or if it can't), intake noise, turbo whine, tyre squeal, loose-surface rumble,
+// Procedural WebAudio. A shared mixer (volumes saved in the browser) plus a complete sound model per car:
+//   engine (one whole engine cycle as a waveform, exhaust and intake noise pulsed with the firing, turbo whine), tyre squeal, loose-surface rumble,
 //   kerb rumble, wall scrape, wind (own car only), and one-shot impacts (landings, bumps, wall and car hits).
 // The player's car plays straight to the speakers; every opponent is its own voice, placed in space:
 // volume falls with distance, stereo pan follows its bearing, high frequencies roll off, and the pitch
@@ -12,12 +11,21 @@ export const AUDIO_DEFAULTS = {
 };
 const KEY = 'dirtBuggy.audio';
 const SPEED_OF_SOUND = 343;
-const ENGINE_FILES = ['engine-idle.wav', 'engine-mid.wav'].map((f) => new URL(`../../assets/${f}`, import.meta.url));
-const IDLE_HZ = 56, MID_HZ = 150;                       // the engine note heard in each recording at normal speed
-/** the engine note at a point in the rev range (0 = idle, 1 = redline) */
-const NOTE = [[-0.2, 48], [0, 56], [0.15, 92], [0.5, 150], [1, 215]];
-function engineNote(r) {
-  for (let i = 1; i < NOTE.length; i++) if (r <= NOTE[i][0] || i === NOTE.length - 1) { const [a, fa] = NOTE[i - 1], [b, fb] = NOTE[i]; return fa + (fb - fa) * Math.min(1, (r - a) / (b - a)); }
+
+/**
+ * One full engine cycle (two crank turns) as a waveform. The strong harmonics are the firing note (every cyl-th); the
+ * weak ones between them are the cylinders not being quite alike, which gives the burble. One oscillator plays it, so
+ * everything stays locked together and is heard as a single engine. Fixed pseudo-random phases keep it from buzzing.
+ */
+function engineWave(ctx, cyl) {
+  const N = 48, re = new Float32Array(N), im = new Float32Array(N);
+  let seed = 11; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  for (let h = 1; h < N; h++) {
+    const amp = h % cyl === 0 ? (h / cyl) ** -1.05 : h % (cyl / 2) === 0 ? 0.34 * (h / 2) ** -0.7 : (0.12 + 0.14 * rnd()) * h ** -0.55;
+    const ph = rnd() * Math.PI * 2;
+    re[h] = amp * Math.cos(ph); im[h] = amp * Math.sin(ph);
+  }
+  return ctx.createPeriodicWave(re, im);
 }
 
 export class VehicleAudio {
@@ -44,8 +52,6 @@ export class VehicleAudio {
     this.shaperCurve = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; this.shaperCurve[i] = Math.tanh(x * 2.5); }
     this._applyMaster();
     this.player = new CarVoice(this, null, { spatial: false });
-    const load = (url) => fetch(url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status)))).then((b) => ctx.decodeAudioData(b));
-    Promise.all(ENGINE_FILES.map(load)).then(([idle, mid]) => { this.midBuf = mid; this.engineBuf = idle; }).catch((e) => console.warn('engine sample not loaded, using the synth', e));
   }
 
   _applyMaster() {
@@ -162,14 +168,25 @@ class CarVoice {
     } else node.connect(mixer.carBus);
     const make = (gain = 0) => { const g = ctx.createGain(); g.gain.value = gain; g.connect(this.out); return g; };
 
-    // engine
-    this.engGain = make(); this.engFilter = ctx.createBiquadFilter(); this.engFilter.type = 'lowpass'; this.engFilter.Q.value = 0.7;
-    const shaper = ctx.createWaveShaper(); shaper.curve = mixer.shaperCurve;
-    // one engine note (the firing frequency) with only a quiet octave under it for body: louder or lower layers are heard as a second engine
-    this.osc = ['sawtooth', 'square'].map((type) => { const o = ctx.createOscillator(); o.type = type; return o; });
-    [0.75, 0.12].forEach((gv, i) => { const g = ctx.createGain(); g.gain.value = gv; this.osc[i].connect(g).connect(shaper); this.osc[i].start(); });
-    shaper.connect(this.engFilter).connect(this.engGain);
-    this.synthOut = shaper; this.sample = null;
+    // engine: cycle waveform -> drive into soft clipping -> exhaust pipe resonances -> low-pass that opens with throttle
+    const cyl = vehicle?.config.engine.cylinders || 4;
+    this.engGain = make(); this.engFilter = ctx.createBiquadFilter(); this.engFilter.type = 'lowpass'; this.engFilter.Q.value = 0.9;
+    const peak = (f, q, db) => { const p = ctx.createBiquadFilter(); p.type = 'peaking'; p.frequency.value = f; p.Q.value = q; p.gain.value = db; return p; };
+    const shaper = ctx.createWaveShaper(); shaper.curve = mixer.shaperCurve; shaper.oversample = '2x';
+    this.cycle = ctx.createOscillator(); this.cycle.setPeriodicWave(engineWave(ctx, cyl));
+    this.drive = ctx.createGain(); this.drive.gain.value = 0.8;
+    this.cycle.connect(this.drive).connect(shaper).connect(peak(115, 1.1, 6)).connect(peak(420, 1.4, 4)).connect(peak(1250, 1.8, 3)).connect(this.engFilter).connect(this.engGain);
+    // exhaust roar: noise that gusts once per firing
+    this.roarFilter = ctx.createBiquadFilter(); this.roarFilter.type = 'bandpass'; this.roarFilter.Q.value = 0.7;
+    this.roarGain = ctx.createGain(); this.roarGain.gain.value = 0.3;
+    const gust = ctx.createGain(); gust.gain.value = 0.5;
+    this.pulse = ctx.createOscillator(); this.pulse.type = 'sawtooth';
+    const depth = ctx.createGain(); depth.gain.value = -0.5; this.pulse.connect(depth).connect(gust.gain);
+    noise().connect(this.roarFilter).connect(gust).connect(this.roarGain).connect(this.engFilter);
+    // a little unevenness in speed, most at idle
+    const wander = ctx.createBiquadFilter(); wander.type = 'lowpass'; wander.frequency.value = 22;
+    this.jitter = ctx.createGain(); this.jitter.gain.value = 0; noise().connect(wander).connect(this.jitter).connect(this.cycle.detune);
+    this.osc = [this.cycle, this.pulse]; this.osc.forEach((o) => o.start());
     this.intakeGain = make(); this.intakeFilter = ctx.createBiquadFilter(); this.intakeFilter.type = 'bandpass'; this.intakeFilter.Q.value = 1.5;
     noise().connect(this.intakeFilter).connect(this.intakeGain);
     // turbo whistle (only for boosted cars)
@@ -188,20 +205,6 @@ class CarVoice {
     noise().connect(this.scrapeFilter).connect(this.scrapeGain);
     if (!spatial) { this.windGain = make(); const wf = ctx.createBiquadFilter(); wf.type = 'highpass'; wf.frequency.value = 400; noise().connect(wf).connect(this.windGain); }
     this.fx = make(1);                                                                        // one-shot sounds go through here
-  }
-
-  /** swap the synth for the recorded loop, once it has loaded */
-  _useSample() {
-    const ctx = this.m.ctx;
-    this.synthOut.disconnect(); this.osc.forEach((o) => o.stop());
-    const loop = (buf) => {
-      const src = ctx.createBufferSource(), g = ctx.createGain(); src.buffer = buf; src.loop = true;
-      src.connect(g).connect(this.engFilter); src.start(0, Math.random() * buf.duration);   // cars out of step with each other
-      return [src, g];
-    };
-    [this.sample, this.idleGain] = loop(this.m.engineBuf);                               // the idle recording
-    [this.mid, this.midGain] = loop(this.m.midBuf);                                      // takes over as the revs rise
-    this.midGain.gain.value = 0;
   }
 
   /** a one-shot impact: a low thump, plus a metallic crunch when it is a hard hit */
@@ -242,19 +245,16 @@ class CarVoice {
     const dop = (sp ? sp.doppler : 1) * this.detune;
     const e = vehicle.drivetrain.engine, cyl = vehicle.config.engine.cylinders || 4, rpm = e.rpm, load = Math.max(0, e.effectiveThrottle ?? 0);
     const fire = (rpm / 60) * (cyl / 2) * dop, red = vehicle.config.engine.redlineRPM;
-    this.osc[0].frequency.setTargetAtTime(fire, t, k); this.osc[1].frequency.setTargetAtTime(fire * 0.5, t, k);
-    if (!this.sample && m.engineBuf) this._useSample();
-    if (this.sample) {
-      const idle = vehicle.config.engine.idleRPM || 1000, revs = Math.max(-0.15, (rpm - idle) / (red - idle));
-      const note = engineNote(revs) * dop, mix = Math.max(0, Math.min(1, (revs - 0.06) / 0.26));
-      this.sample.playbackRate.setTargetAtTime(note / IDLE_HZ, t, k);
-      this.mid.playbackRate.setTargetAtTime(note / MID_HZ, t, k);
-      this.idleGain.gain.setTargetAtTime(Math.cos(mix * Math.PI / 2), t, k);
-      this.midGain.gain.setTargetAtTime(Math.sin(mix * Math.PI / 2), t, k);
-      // muffled off the throttle, open on it
-      this.engFilter.frequency.setTargetAtTime(Math.min(ctx.sampleRate * 0.45, 7000, 900 + rpm * 0.5 + load * 5000), t, k);
-    } else this.engFilter.frequency.setTargetAtTime(250 + rpm * 0.25 + load * 1800, t, k);
-    this.engGain.gain.setTargetAtTime((this.sample ? 0.28 + load * 0.32 : 0.10 + load * 0.16) * S.engine * (sp ? 0.85 : 1), t, k);
+    const idle = vehicle.config.engine.idleRPM || 1000, revs = Math.max(0, Math.min(1, (rpm - idle) / (red - idle)));
+    this.cycle.frequency.setTargetAtTime(fire / cyl, t, k);
+    this.pulse.frequency.setTargetAtTime(fire, t, k);
+    this.jitter.gain.setTargetAtTime(1400 - 1100 * revs, t, 0.1);                       // cents per unit of noise
+    this.drive.gain.setTargetAtTime(0.55 + load * 0.75, t, k);                           // harder, grittier on the throttle
+    this.roarFilter.frequency.setTargetAtTime(220 + rpm * 0.13, t, k);
+    this.roarGain.gain.setTargetAtTime(0.22 + load * 0.5 + revs * 0.15, t, k);
+    this.engFilter.frequency.setTargetAtTime(Math.min(ctx.sampleRate * 0.45, 380 + rpm * 0.28 + load * 1900), t, k);
+    const top = 1 + 0.85 * Math.max(0, revs - 0.5) * 2;                              // makes up for the level lost at high revs
+    this.engGain.gain.setTargetAtTime((0.16 + load * 0.09 - Math.min(0.5, revs) * 0.08) * top * S.engine * (sp ? 0.85 : 1), t, k);
     this.intakeFilter.frequency.setTargetAtTime((400 + rpm * 0.4) * dop, t, k);
     this.intakeGain.gain.setTargetAtTime(load * 0.05 * (rpm / red) * S.engine, t, k);
     if (this.turbo) { this.whine.frequency.setTargetAtTime((1400 + rpm * 0.95) * dop, t, k); this.whineGain.gain.setTargetAtTime(load * 0.014 * Math.min(1, rpm / (red * 0.6)) * S.engine, t, 0.08); }
@@ -296,7 +296,7 @@ class CarVoice {
 
   dispose() {
     const stop = (n) => { try { n.stop?.(); } catch { /* already stopped */ } };
-    this.osc.forEach(stop); if (this.sample) { stop(this.sample); stop(this.mid); } this.noises.forEach(stop); stop(this.kerbLfo); if (this.whine) stop(this.whine);
+    this.osc.forEach(stop); this.noises.forEach(stop); stop(this.kerbLfo); if (this.whine) stop(this.whine);
     try { this.out.disconnect(); } catch { /* ignore */ }
   }
 }
