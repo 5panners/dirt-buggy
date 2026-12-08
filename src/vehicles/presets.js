@@ -80,11 +80,11 @@ const TIRE_KNOBBLY = {
 // Added last so the other vehicles keep their places in the list (online play identifies a vehicle by it).
 PRESETS.push(makeVehicle({
   name: 'Rascal XR Buggy',
-  description: 'Rear-engined, rear-drive off-road buggy: 525 kg with driver, ~185 hp, 5-speed, long-travel coil-overs and knobbly tyres. Soaks up ruts, whoops and jumps, and slides happily on dirt, gravel and sand. No assists.',
+  description: 'Rear-engined, rear-drive off-road buggy: 500 kg with driver, ~185 hp, 5-speed, long-travel coil-overs and knobbly tyres. Soaks up ruts, whoops and jumps, and slides happily on dirt, gravel and sand. No assists.',
   color: 0xd71920, accent: 0xffc20e, style: 'buggy', raceNumber: '4',
   view: { hood: [0.6, 0.2] },
   body: {
-    mass: 525, cgHeight: 0.56, weightDistFront: 0.4, groundClearance: 0.26,
+    mass: 500, cgHeight: 0.56, weightDistFront: 0.4, groundClearance: 0.26,
     dimensions: { width: 1.86, height: 1.28, length: 3.5 },
     inertiaScale: { x: 0.75, y: 0.75, z: 0.8 }, bodyFriction: 0.45,
   },
@@ -96,7 +96,7 @@ PRESETS.push(makeVehicle({
   },
   wheels: { front: { radius: 0.34, width: 0.18, inertia: 0.8 }, rear: { radius: 0.39, width: 0.31, inertia: 1.4 } },
   tires: {
-    front: { ...TIRE_KNOBBLY, nominalLoad: 1300, relaxationLengthY: 0.3 },
+    front: { ...TIRE_KNOBBLY, nominalLoad: 1300, peakFrictionX: 1.2, peakFrictionY: 1.1, relaxationLengthY: 0.3 },
     // a touch less side grip at the back, building gently: the tail comes round on the throttle and is easy to hold there
     rear: { ...TIRE_KNOBBLY, nominalLoad: 1850, peakFrictionX: 1.12, peakFrictionY: 0.97, peakSlipAngle: 9.5, relaxationLengthY: 0.34, surfaceGrip: { ...LOOSE_GRIP, Grass: 1.8 } },
   },
@@ -109,7 +109,7 @@ PRESETS.push(makeVehicle({
   transmission: { gearRatios: [3.1, 2.15, 1.65, 1.32, 1.1], reverseRatio: -3.0, finalDrive: 5.4, shiftTime: 0.1, clutchMaxTorque: 380, efficiency: 0.9, autoShiftUpRPM: 6600, autoShiftDownRPM: 3600 },
   drivetrain: { layout: 'RWD', rearDiff: { type: 'lsd', preload: 70, powerLock: 0.6, coastLock: 0.25 } },
   brakes: { maxTorque: 2300, bias: 0.56, handbrakeTorque: 1400 },
-  steering: { maxAngle: 70, ackermann: 0.7, steerSpeed: 5.0, speedSensitivity: 0.5, countersteerAssist: 0.45 },
+  steering: { maxAngle: 75, ackermann: 0.7, steerSpeed: 5.0, speedSensitivity: 0.5, countersteerAssist: 0.45 },
   aero: { dragCoefficient: 0.75, frontalArea: 1.7, liftCoefFront: 0, liftCoefRear: 0, angularDrag: 0.35 },
   assists: { abs: false, tcs: false, stability: false },
 }));

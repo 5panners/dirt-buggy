@@ -265,8 +265,10 @@ export class Vehicle {
     let inner = th, outer = th;
     if (Math.abs(th) > 1e-4) {
       const R = L / Math.tan(Math.abs(th));
-      inner = Math.sign(th) * Math.atan(L / (R - tf / 2));
-      outer = Math.sign(th) * Math.atan(L / (R + tf / 2));
+      // atan2, not atan: past ~72° of lock (R < half the track) the inner wheel's angle passes 90° rather than
+      // flipping to point the wrong way; capped at 85° so it never turns side-on
+      inner = Math.sign(th) * Math.min(85 * DEG, Math.atan2(L, R - tf / 2));
+      outer = Math.sign(th) * Math.atan2(L, R + tf / 2);
     }
     const ack = s.ackermann;
     for (const w of this.wheels) {
