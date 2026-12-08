@@ -60,7 +60,9 @@ export class TrackView {
     for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) {
       const k = j * S * n + i * S, x = i * S * res - half, z = j * S * res - half, q = j * m + i;
       H[q] = w.height[k];
-      const sid = w.surface[k], c = SURFACES[w.map.kerbStrips && sid === SURF.Kerb ? SURF.Asphalt : sid].color;   // drawn kerbs: no red bleed under them
+      // road courses draw the tarmac and kerbs as their own clean-edged strips (_kerbs), so the ground under them is grass
+      const own = w.map.kerbStrips && (w.surface[k] === SURF.Asphalt || w.surface[k] === SURF.Kerb);
+      const sid = own ? SURF.Grass : w.surface[k], c = SURFACES[sid].color;
       let r = c[0], g = c[1], b = c[2];
       const nz = valueNoise(x * 0.08, z * 0.08) * 0.5 + valueNoise(x * 0.3, z * 0.3) * 0.25;
       if (sid === SURF.Dirt) {
@@ -245,14 +247,13 @@ export class TrackView {
     return u > -26 && u < 4 && Math.abs(v) < st.len / 2 + 10;
   }
 
-  /** maps with kerbStrips: red-and-white kerbs along both edges wherever the track has kerbs (1.2 m wide, 2 m blocks) */
+  /** maps with kerbStrips (road courses): the tarmac, and red-and-white kerbs all the way round both edges (1.2 m wide, 2 m blocks) */
   _kerbs() {
     const w = this.world, T = w.track, M = T.length;
     if (!w.map.kerbStrips) return;
     const pos = [], col = [], red = [0.78, 0.1, 0.1], white = [0.93, 0.93, 0.93];
     for (let i = 0; i < M; i++) {
       const a = T[i], b = T[(i + 1) % M];
-      if (!a.kerb || !b.kerb) continue;
       const c = Math.floor(i / 2) % 2 ? red : white;
       for (const side of [1, -1]) {
         const q = [];
@@ -264,11 +265,38 @@ export class TrackView {
         for (const k of tri) { pos.push(...q[k]); col.push(...c); }
       }
     }
+    this._tarmac();
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
     geo.computeVertexNormals();
     const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }));
+    mesh.receiveShadow = true;
+    this.scene.add(mesh);
+  }
+
+  /** the road surface of a road course: a strip following the centreline, draped on the ground, six panels across */
+  _tarmac() {
+    const w = this.world, T = w.track, M = T.length, N = 6, pos = [], uv = [], index = [];
+    for (let i = 0; i <= M; i++) {
+      const s = T[i % M];
+      for (let j = 0; j <= N; j++) {
+        const d = (j / N - 0.5) * (s.w + 0.1), x = s.x + s.rx * d, z = s.z + s.rz * d;   // a little under the kerbs, so no seam
+        pos.push(x, w.heightAt(x, z) + 0.015, z); uv.push(x / 6, z / 6);
+      }
+    }
+    for (let i = 0; i < M; i++) for (let j = 0; j < N; j++) {
+      const a = i * (N + 1) + j, b = a + 1, c = a + N + 1, d = c + 1;
+      index.push(a, b, c, b, d, c);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex(index);
+    geo.computeVertexNormals();
+    const mat = new THREE.MeshStandardMaterial({ map: noiseTexture(), roughness: 0.95, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 });
+    mat.color.setRGB(...SURFACES[SURF.Asphalt].color);
+    const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
     this.scene.add(mesh);
   }

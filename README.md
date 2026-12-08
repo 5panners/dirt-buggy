@@ -25,8 +25,8 @@ The oval comes from `makeOval` in `src/world/oval.js`.
 The road courses are `src/world/roadcourses.js`, all built by `makeCircuit` from control points `[x, z, height]`
 (scaled, then centred, the world sized to fit); the land follows the track's height (inverse-distance weighted from the
 centreline) so climbs sit in hillsides rather than on embankments. Kestrel Park is an original flat tarmac course (start straight, a fast right-left into a
-tightening right, a chicane, the back straight, a hairpin, esses, the final corner) with red-and-white kerb strips
-through every corner under 70 m radius, gravel on the outside of the slower ones and tyre barriers 8 m back (left
+tightening right, a chicane, the back straight, a hairpin, esses, the final corner) with red-and-white kerbs
+all the way round both edges (on all three road courses) and grass right up to them, gravel on the outside of the slower ones and tyre barriers 8 m back (left
 out on the insides of tight corners). The other two are loosely based on real circuits, simplified and scaled
 down (about 0.3-0.5x) and given original names. All three are first layouts for testing: no circuit-specific
 scenery yet.

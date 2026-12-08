@@ -18,7 +18,6 @@ const cr = (a, b, c, d, t) => 0.5 * ((2 * b) + (-a + c) * t + (2 * a - 5 * b + 4
  *   barrier       { offset, style: 'tyrewall' | 'concrete', height, fence } both sides, left out on the insides of
  *                 corners too tight for it and wherever another part of the track runs close
  *   gravel        true: gravel traps on the outside of corners under 45 m radius
- *   kerbRadius    kerbs through corners tighter than this (m)
  *   spawns        [[name, fraction of the lap], ...] besides the start line
  *   scale, yScale stretch the layout across / up (so it can be drawn small)
  */
@@ -29,7 +28,7 @@ export function makeCircuit(o) {
   const mx = (Math.min(...xs) + Math.max(...xs)) / 2, mz = (Math.min(...zs) + Math.max(...zs)) / 2;
   const ctrl = raw.map(([x, z, y, b]) => [x - mx, z - mz, y, b]);
   const SIZE = Math.ceil((Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs)) + 200) / 20) * 20;
-  const { width: WIDTH = 11, barrier = { offset: 8, style: 'tyrewall', height: 0.9 }, kerbRadius = 70 } = o;
+  const { width: WIDTH = 11, barrier = { offset: 8, style: 'tyrewall', height: 0.9 } } = o;
   const N = ctrl.length, P = (i) => ctrl[(i + N) % N];
   // the same closed Catmull-Rom the world uses, sampled densely: card outline, lap length, elevation, corner count
   const dense = [];
@@ -75,9 +74,8 @@ export function makeCircuit(o) {
     size: SIZE,
     trackWidth: WIDTH,
     trackPoints: ctrl.map(([x, z, y = 0, bank = 0]) => [x, z, y, bank, WIDTH]),
-    kerbs: 'corners', kerbCurvature: 1 / kerbRadius,
     kerbStrips: true,
-    runoff: o.runoff ?? 2,
+    runoff: 0,                                  // grass right up to the kerbs
     blend: o.blend ?? 20,
     outerWall: barrier.offset, innerWall: barrier.offset,
     botMargin: o.botMargin ?? 1.0,
@@ -131,7 +129,7 @@ export const KESTREL = makeCircuit({
 export const ARDENNE = makeCircuit({
   id: 'ardenne', name: 'Ardenne Ring', accent: '#2e8b57', scale: 1.5, yScale: 1.3,
   blurb: 'After Spa: a fast 1.9 km sweep through the hills, with the steep dip-and-climb and a long uphill straight.',
-  width: 12, kerbRadius: 60,
+  width: 12,
   ctrl: [[52, -40, 15.5], [55, -5, 10], [58, 30, 5], [62, 52, 2], [72, 68, 2.5], [68, 92, 7], [78, 116, 12], [102, 170, 18], [130, 230, 23],
     [152, 280, 26], [168, 308, 27], [186, 316, 26.5], [196, 338, 25], [195, 370, 21], [180, 394, 17], [155, 396, 14.5], [122, 382, 11.5],
     [96, 352, 8.5], [88, 318, 6.5], [70, 290, 5], [58, 266, 4], [38, 250, 3], [14, 254, 3], [-15, 236, 4.5], [-35, 200, 7], [-46, 150, 10],
@@ -146,7 +144,7 @@ export const ARDENNE = makeCircuit({
 export const CORKSCREW = makeCircuit({
   id: 'corkscrew', name: 'Corkscrew Hills', accent: '#7b4bb3',
   blurb: 'After Laguna Seca: a long climb to the crest, then a blind left-right that drops away like a corkscrew.',
-  width: 11, kerbRadius: 60,
+  width: 11,
   ctrl: [[120, 0, 8], [60, 0, 7.5], [0, 0, 7], [-30, -5, 6.5], [-50, -25, 6], [-45, -50, 6], [-20, -60, 6.5], [20, -65, 8.5],
     [50, -80, 11], [60, -110, 14], [55, -140, 17], [40, -168, 19.5], [35, -200, 23.5], [40, -250, 29.5], [55, -280, 33.5], [85, -292, 36.5],
     [118, -296, 40], [140, -300, 42], [158, -294, 41.5], [165, -278, 39.5], [159, -258, 35.5], [169, -238, 31.5], [186, -214, 27], [202, -188, 22],
