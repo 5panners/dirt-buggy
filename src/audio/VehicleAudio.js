@@ -13,7 +13,9 @@ export const AUDIO_DEFAULTS = {
 const KEY = 'dirtBuggy.audio';
 const SPEED_OF_SOUND = 343;
 const ENGINE_FILE = new URL('../../assets/engine.wav', import.meta.url);
-const RATE_IDLE = 0.95, RATE_RED = 3.2;                 // loop playback speed at idle and at the redline
+// loop playback speed: at idle, at mid revs, at the redline. The top half climbs more gently, because a recording sped up
+// too far turns thin and tinny
+const RATE_IDLE = 0.95, RATE_MID = 2.07, RATE_RED = 2.55;
 
 export class VehicleAudio {
   constructor() {
@@ -191,6 +193,10 @@ class CarVoice {
     this.synthOut.disconnect(); this.osc.forEach((o) => o.stop());
     this.sample = ctx.createBufferSource(); this.sample.buffer = this.m.engineBuf; this.sample.loop = true;
     this.sample.connect(this.engFilter); this.sample.start(0, Math.random() * this.m.engineBuf.duration);   // cars out of step with each other
+    // a second copy an octave down, faded in at high revs, keeps the depth of the engine under the higher note
+    this.body = ctx.createBufferSource(); this.body.buffer = this.m.engineBuf; this.body.loop = true;
+    this.bodyGain = ctx.createGain(); this.bodyGain.gain.value = 0;
+    this.body.connect(this.bodyGain).connect(this.engFilter); this.body.start(0, Math.random() * this.m.engineBuf.duration);
   }
 
   /** a one-shot impact: a low thump, plus a metallic crunch when it is a hard hit */
@@ -235,8 +241,13 @@ class CarVoice {
     if (!this.sample && m.engineBuf) this._useSample();
     if (this.sample) {
       const idle = vehicle.config.engine.idleRPM || 1000, revs = Math.max(-0.15, (rpm - idle) / (red - idle));
-      this.sample.playbackRate.setTargetAtTime((RATE_IDLE + (RATE_RED - RATE_IDLE) * revs) * dop, t, k);
-      this.engFilter.frequency.setTargetAtTime(Math.min(ctx.sampleRate * 0.45, 900 + rpm * 0.5 + load * 5000), t, k);      // muffled off the throttle, open on it
+      const rate = revs < 0.5 ? RATE_IDLE + (RATE_MID - RATE_IDLE) * revs * 2 : RATE_MID + (RATE_RED - RATE_MID) * (revs - 0.5) * 2;
+      const high = Math.max(0, Math.min(1, (revs - 0.5) * 2));                            // 0 up to mid revs, 1 at the redline
+      this.sample.playbackRate.setTargetAtTime(rate * dop, t, k);
+      this.body.playbackRate.setTargetAtTime(rate * 0.5 * dop, t, k);
+      this.bodyGain.gain.setTargetAtTime(0.8 * high, t, k);
+      // muffled off the throttle, open on it; the top end is rolled off towards the redline to take the edge off
+      this.engFilter.frequency.setTargetAtTime(Math.min(ctx.sampleRate * 0.45, 8000 - 4600 * high, 900 + rpm * 0.5 + load * 5000), t, k);
     } else this.engFilter.frequency.setTargetAtTime(250 + rpm * 0.25 + load * 1800, t, k);
     this.engGain.gain.setTargetAtTime((this.sample ? 0.28 + load * 0.32 : 0.10 + load * 0.16) * S.engine * (sp ? 0.85 : 1), t, k);
     this.intakeFilter.frequency.setTargetAtTime((400 + rpm * 0.4) * dop, t, k);
@@ -280,7 +291,7 @@ class CarVoice {
 
   dispose() {
     const stop = (n) => { try { n.stop?.(); } catch { /* already stopped */ } };
-    this.osc.forEach(stop); if (this.sample) stop(this.sample); this.noises.forEach(stop); stop(this.kerbLfo); if (this.whine) stop(this.whine);
+    this.osc.forEach(stop); if (this.sample) { stop(this.sample); stop(this.body); } this.noises.forEach(stop); stop(this.kerbLfo); if (this.whine) stop(this.whine);
     try { this.out.disconnect(); } catch { /* ignore */ }
   }
 }
