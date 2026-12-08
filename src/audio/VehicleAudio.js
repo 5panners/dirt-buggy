@@ -13,7 +13,7 @@ export const AUDIO_DEFAULTS = {
 const KEY = 'dirtBuggy.audio';
 const SPEED_OF_SOUND = 343;
 const ENGINE_FILE = new URL('../../assets/engine.wav', import.meta.url);
-const RATE_IDLE = 0.75, RATE_RED = 2.6;                 // loop playback speed at idle and at the redline
+const RATE_IDLE = 0.95, RATE_RED = 3.2;                 // loop playback speed at idle and at the redline
 
 export class VehicleAudio {
   constructor() {
