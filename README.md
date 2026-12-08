@@ -60,6 +60,13 @@ no calibration for this track and learn the Rascal's grip as they drive. `node t
 headless race.
 Gamepads work too (same default mapping as the Vehicle Sim).
 
+## Engine sound
+
+`assets/engine-constant.wav` is a supplied 5.6 s recording of an engine held at steady revs (`engine_constant.wav`).
+`src/audio/RecordedEngine.js` finds its firing pulses and plays overlapping slices from random places in it, pitched to
+follow the revs (88 Hz at idle to 240 Hz at the redline), so nothing loops. A synth engine plays until the file has
+loaded, or if it can't.
+
 ## Where it comes from
 
 The physics and the buggy are copied from the Vehicle Sim (`../Vehicle Sim`), not linked, so this app stands alone:
@@ -70,7 +77,7 @@ The physics and the buggy are copied from the Vehicle Sim (`../Vehicle Sim`), no
 | `src/vehicles/presets.js` | `BASE`/`makeVehicle` plus the Rascal XR Buggy only |
 | `src/world/World.js`, `Surfaces.js`, `noise.js` | unchanged apart from the default map |
 | `src/render/CarView.js`, `CameraRig.js`, `Effects.js`, `Roost.js`, `Ruts.js`, `Exhaust.js`, `batch.js`, `lighting.js` | unchanged (no Follow camera) |
-| `src/input/InputManager.js`, `src/audio/VehicleAudio.js`, `src/game/LapTimer.js` | unchanged apart from storage keys (`dirtBuggy.*`) |
+| `src/input/InputManager.js`, `src/audio/VehicleAudio.js`, `src/game/LapTimer.js` | storage keys changed, a new engine sound (`dirtBuggy.*`) |
 
 New for Dirt Buggy: `src/world/oval.js` and `circuits.js` (the tracks), `src/ui/CircuitSelect.js` (the cards), `src/render/TrackView.js` (ground, walls, fence, gantry, grandstand,
 lights, trees), `src/ui/Hud.js`, `src/ui/DevPanel.js`, `src/game/Race.js`, `src/ui/RacePanel.js`, `src/main.js`.
