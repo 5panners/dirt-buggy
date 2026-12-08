@@ -522,7 +522,7 @@ export class Vehicle {
 
   /**
    * Wall collisions: each contact point is tested against nearby wall slabs and
-   * resolved with a normal impulse (some restitution on hard hits), a Coulomb
+   * resolved with a normal impulse (some restitution on hard hits, much more off tyre barriers), a Coulomb
    * friction impulse (scraping) and a non-energetic position correction.
    * Exposes wallContact {x, y, z, nx, nz, scrape, impact} for sparks/sound/rumble.
    */
@@ -555,7 +555,9 @@ export class Vehicle {
         const vn = _v.dot(N);
         let jn = 0;
         if (vn < 0) {
-          const e = vn < -4 ? 0.25 : 0.05;
+          // tyre barriers give and spring back; concrete and the rest just take the hit
+          const tyre = w.style === 'tyrewall';
+          const e = tyre ? (vn < -1.5 ? 0.8 : 0.2) : vn < -4 ? 0.25 : 0.05;
           jn = (-(1 + e) * vn) / body.invMassAlong(_p, N);
           _f.copy(N).scale(jn); body.applyImpulse(_f, _p);
         }
@@ -564,7 +566,7 @@ export class Vehicle {
         const vt = _v2.length();
         if (vt > 1e-4 && jn > 0) {
           _v2.scale(1 / vt);
-          const jt = Math.min(vt / body.invMassAlong(_p, _v2), mu * jn);
+          const jt = Math.min(vt / body.invMassAlong(_p, _v2), (w.style === 'tyrewall' ? 0.22 : mu) * jn);   // rubber walls slide you along
           _f.copy(_v2).scale(-jt); body.applyImpulse(_f, _p);
         }
         body.position.addScaled(N, Math.min(pen, 0.3) * 0.5);
