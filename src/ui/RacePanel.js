@@ -28,10 +28,12 @@ export class RacePanel {
     const gfx = () => this.app.gfx;
     this.listen = 0; this.listenT = 0;
     const tune = () => app.audio.tune;
+    // changing a setting with Listen off starts it, so the change is always heard (set Listen to Off to stop)
+    const hear = () => { if (!this.listen) { this.listen = 6; this.listenT = 0; } };
     // an Engine tab slider: tune key, label, min, max, step, how to show it, optional heading above it
     const knob = (key, label, min, max, stepSize, show, head) => ({
       head, label, get: () => show(tune()[key]), bar: () => (tune()[key] - min) / (max - min),
-      step: (d) => app.audio.setTune(key, +clamp(Math.round((tune()[key] + d * stepSize) / stepSize) * stepSize, min, max).toFixed(4)),
+      step: (d) => { app.audio.setTune(key, +clamp(Math.round((tune()[key] + d * stepSize) / stepSize) * stepSize, min, max).toFixed(4)); hear(); },
     });
     const times = (v) => `${v.toFixed(2)}×`, pct = (v) => `${Math.round(v * 100)}%`, hz = (v) => (v >= 1000 ? `${(v / 1000).toFixed(v % 1000 ? 2 : 0)} kHz` : `${Math.round(v)} Hz`), db = (v) => `${v > 0 ? '+' : ''}${v} dB`;
     this.rows = {
@@ -53,8 +55,9 @@ export class RacePanel {
         { id: 'reset', button: true, label: () => 'Reset graphics', act: () => { gfx().reset(); this.render(); } },
       ],
       engine: [
+        { id: 'unmute', button: true, label: () => 'Sound is muted: click to unmute', hidden: () => !app.audio.muted, act: () => { app.audio.toggleMute(); hear(); this.render(); } },
         { label: 'Listen', get: () => LISTEN[this.listen], step: (d) => { this.listen = (this.listen + d + LISTEN.length) % LISTEN.length; this.listenT = 0; } },
-        { label: 'Sound', get: () => (tune().source === 'recording' ? 'Recording' : 'Synth'), step: () => app.audio.setTune('source', tune().source === 'recording' ? 'synth' : 'recording') },
+        { label: 'Sound', get: () => (tune().source === 'recording' ? 'Recording' : 'Synth'), step: () => { app.audio.setTune('source', tune().source === 'recording' ? 'synth' : 'recording'); hear(); } },
         knob('pitchIdle', 'Idle pitch', 0.3, 3, 0.05, times, 'Pitch (recording speed)'),
         knob('pitchMid', 'Half-revs pitch', 0.5, 6, 0.1, times),
         knob('pitchTop', 'Redline pitch', 0.5, 8, 0.1, times),
@@ -74,7 +77,7 @@ export class RacePanel {
         knob('slice', 'Slice length', 20, 300, 5, (v) => `${v} ms`, 'Texture (recording)'),
         knob('intake', 'Intake hiss', 0, 3, 0.1, pct, 'Extras'),
         knob('turbo', 'Turbo whine', 0, 3, 0.1, pct),
-        { id: 'reset', button: true, label: () => 'Reset engine sound', act: () => { app.audio.resetTune(); this.render(); } },
+        { id: 'reset', button: true, label: () => 'Reset engine sound', act: () => { app.audio.resetTune(); hear(); this.render(); } },
       ],
     };
     for (const list of Object.values(this.rows)) list.push({ id: 'close', button: true, label: () => 'Back to driving', act: () => this.close() });
@@ -134,7 +137,7 @@ export class RacePanel {
     const race = app.race;
     const hint = this.tab === 'race'
       ? (race ? `Racing now: ${race.bots.length} bot${race.bots.length === 1 ? '' : 's'}, ${race.laps} laps. Changes apply when you start or restart.` : `Set up a race on ${app.world.map.name}. Every bot drives a Rascal with your setup; you start at the back.`)
-      : this.tab === 'engine' ? 'Set Listen to hear your engine while paused; every change is heard at once and kept in this browser.'
+      : this.tab === 'engine' ? 'Your engine plays as you change things (Listen picks the revs, or Off). Changes are kept in this browser.'
       : 'Changes show straight away and are kept in this browser. Resolution Auto lowers it when the frame rate drops.';
     this.root.innerHTML = `<div class="rp ${this.tab === 'engine' ? 'compact' : ''}">
       <div class="rp-tabs ${this.sel === 0 ? 'sel' : ''}" data-i="0">${TABS.map(([id, name]) => `<button class="tab ${id === this.tab ? 'on' : ''}" data-tab="${id}">${name}</button>`).join('')}</div>

@@ -67,6 +67,7 @@ export class VehicleAudio {
       this.ctx.resume();
       for (const v of this.voices.values()) v.out.gain.setTargetAtTime(0, this.ctx.currentTime, 0.03);   // the bots keep quiet
       this.carBus.gain.setTargetAtTime(1, this.ctx.currentTime, 0.05);
+      this.crowd(0);                                                                 // and so does the grandstand
     }
     const e = config.engine, idle = e.idleRPM || 1000;
     const fake = { config, drivetrain: { engine: { rpm: idle + revs * (e.redlineRPM - idle), effectiveThrottle: load } }, wheels: [], speed: 0, telemetry: { impact: 0 }, body };
