@@ -62,9 +62,10 @@ Gamepads work too (same default mapping as the Vehicle Sim).
 
 ## Engine sound
 
-`assets/engine.wav` is a 2 s seamless loop of a supplied recording (`car_engine3.wav`, a note centred on ~105 Hz).
-Each car plays it at 0.5x at idle, 1.08x at mid revs and 1.33x at the redline, from a random point, louder and
-brighter on the throttle. The old synth plays until it has loaded, or if it can't.
+Two loops from supplied recordings: `assets/engine-idle.wav` (2 s, `engine_idl.mp3`) and `assets/engine-mid.wav`
+(1.3 s, `engine_mid.mp3`, a rev-up straightened to a steady 150 Hz). The idle loop plays at its natural pitch at idle
+and cross-fades to the mid loop between 6% and 32% of the rev range; both follow the same engine note (56 Hz at idle,
+150 at mid revs, 215 at the redline), louder and brighter on the throttle. The old synth plays until they load.
 
 ## Where it comes from
 
