@@ -28,5 +28,5 @@ while (!race.finished.length || race.finished.length < race.cars.length) {
 }
 const ms = performance.now() - t0;
 const st = race.standings();
-for (const [i, c] of st.entries()) console.log(`P${String(i + 1).padStart(2)} ${c.name.padEnd(7)} ${c.finishTime !== null ? LapTimer.fmt(c.finishTime) : 'dnf'}  best ${LapTimer.fmt(c.bestLap)}  resets ${(c.isPlayer ? myBot : c.driver).resets || 0}`);
+for (const [i, c] of st.entries()) console.log(`P${String(i + 1).padStart(2)} ${c.name.padEnd(7)} ${c.finishTime !== null ? LapTimer.fmt(c.finishTime) : 'dnf'}  best ${LapTimer.fmt(c.bestLap)}  resets ${(c.isPlayer ? myBot : c.driver).resets || 0}  drifts ${(c.isPlayer ? myBot : c.driver).drifts || 0} (spun ${(c.isPlayer ? myBot : c.driver).driftSpins || 0})`);
 console.log(`${(race.clock).toFixed(0)} s simulated in ${(ms / 1000).toFixed(1)} s: ${(ms / steps * 1000).toFixed(0)} µs per 600 Hz step for ${race.cars.length} cars (${(ms / steps * 600 / 10).toFixed(0)}% of real time at 1x)`);

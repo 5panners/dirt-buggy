@@ -13,12 +13,13 @@ const _f = new Vec3(), _up = new Vec3();
  *  mistakes    chance of a mistake at each corner (late braking, missed apex, sliding exit, over-braking)
  *  severity    how big those mistakes are (0..1)
  *  react       start reaction time when the lights go out (s)
+ *  drift       chance of drifting a corner on purpose (flick in, hold it sideways on the throttle)
  */
 export const BOT_SKILLS = [
-  { name: 'Rookie', grip: 0.70, brake: 0.70, consistency: 0.04, mistakes: 0.10, severity: 0.8, react: 0.38 },
-  { name: 'Club', grip: 0.80, brake: 0.78, consistency: 0.025, mistakes: 0.05, severity: 0.6, react: 0.30 },
-  { name: 'Pro', grip: 0.88, brake: 0.85, consistency: 0.015, mistakes: 0.02, severity: 0.45, react: 0.24 },
-  { name: 'Alien', grip: 0.95, brake: 0.92, consistency: 0.006, mistakes: 0.005, severity: 0.3, react: 0.18 },
+  { name: 'Rookie', grip: 0.70, brake: 0.70, consistency: 0.04, mistakes: 0.10, severity: 0.8, react: 0.38, drift: 0.08 },
+  { name: 'Club', grip: 0.80, brake: 0.78, consistency: 0.025, mistakes: 0.05, severity: 0.6, react: 0.30, drift: 0.12 },
+  { name: 'Pro', grip: 0.88, brake: 0.85, consistency: 0.015, mistakes: 0.02, severity: 0.45, react: 0.24, drift: 0.15 },
+  { name: 'Alien', grip: 0.95, brake: 0.92, consistency: 0.006, mistakes: 0.005, severity: 0.3, react: 0.18, drift: 0.15 },
 ];
 export const BOT_SKILL_DEFAULTS = structuredClone(BOT_SKILLS);
 
@@ -29,6 +30,7 @@ export const BOT_PARAMS = [
   { key: 'consistency', label: 'Inconsistency', min: 0, max: 0.5, step: 0.005, fmt: (v) => `±${(v * 100).toFixed(1)}%`, help: 'Random pace variation from corner to corner.' },
   { key: 'mistakes', label: 'Mistake chance', min: 0, max: 0.3, step: 0.005, fmt: (v) => `${(v * 100).toFixed(1)}% per corner`, help: 'Late braking, missed apexes, sliding exits, over-braking.' },
   { key: 'severity', label: 'Mistake size', min: 0, max: 1, step: 0.05, fmt: (v) => `${Math.round(v * 100)}%`, help: 'Small wobble at 0%, off the track at 100%.' },
+  { key: 'drift', label: 'Drift chance', min: 0, max: 1, step: 0.01, fmt: (v) => `${Math.round(v * 100)}% of corners`, help: 'How often it throws the car sideways through a corner on purpose.' },
   { key: 'react', label: 'Start reaction', min: 0.1, max: 0.8, step: 0.01, fmt: (v) => `${v.toFixed(2)} s`, help: 'Delay after the lights go out.' },
 ];
 /** edits are kept in the browser and mutate the shared level objects, so running bots see them straight away */
@@ -53,7 +55,7 @@ const LINE_CACHE = new WeakMap();
 export class BotDriver {
   constructor(world, vehicle, skill = BOT_SKILLS[2], { calibrated = true, mapId = null, learn = true, grip = null, paceBias = 1 } = {}) {
     this.world = world; this.car = vehicle; this.learning = learn; this.paceBias = paceBias;
-    this.paceNoise = 1; this.mistake = null; this.mistakeLog = [];
+    this.paceNoise = 1; this.mistake = null; this.mistakeLog = []; this.drift = null; this.drifts = 0; this.driftSpins = 0; this.driftBails = 0;
     // start from the offline calibration for this car and circuit if there is one
     const ratio = calibrated && mapId ? BOT_CALIBRATION[mapId]?.[vehicle.config.name] : null;
     this.car.directSteer = true;                         // the bot outputs a wheel angle directly
@@ -217,6 +219,10 @@ export class BotDriver {
       const type = MISTAKE_TYPES[Math.floor(Math.random() * MISTAKE_TYPES.length)];
       this.mistake = { type, apex: next, sev: (sk.severity ?? 0.5) * (0.5 + Math.random() * 0.5), side: Math.random() < 0.5 ? -1 : 1, t: 0 };
       this.mistakeLog.push(type);
+    } else if (!this.drift && Math.random() < (sk.drift ?? 0)) {             // (never cut short a drift still going)
+      // a deliberate drift: only for corners taken at a sensible drifting speed
+      const vc = this.plan[next];
+      if (vc > 7 && vc < 30) this.drift = { apex: next, dir: Math.sign(this.curv[next]) || 1, angle: 0.28 + Math.random() * 0.17, t: 0, hb: 0 };
     }
   }
 
@@ -276,6 +282,12 @@ export class BotDriver {
       else if (mk.type === 'missed apex' && rel > -50 && rel < 90) { mkLat = mk.side * (1.2 + 2.5 * mk.sev) * Math.sin(Math.PI * (rel + 50) / 140); mkLim = 0.5 + 1.5 * mk.sev; }
       else if (mk.type === 'sliding exit' && rel > 5 && rel < 90) mkThrottle = true;                         // floors it too early
     }
+    // deliberate drift: from ~40 m before the apex to ~45 m after it
+    const dr = this.drift, drel = dr ? this._rel(idx, dr.apex) : 0;
+    if (dr && (drel > 45 || v < 5 || cap < Infinity)) this.drift = null;                    // done, too slow, or traffic
+    const drifting = !!this.drift && drel > -40;
+    if (drifting && Math.abs(car.telemetry.slipAngle || 0) > 0.8) { this.drift = null; this.driftSpins++; }   // gone too far: catch it
+    if (drifting && this.drift && dr.t === 0) this.drifts++;
     if (this.latTarget === 0 && mkLat) this.latTarget = mkLat;
     this.lat += Math.max(-dt * 4, Math.min(dt * 4, this.latTarget - this.lat));       // move sideways at up to 4 m/s
 
@@ -296,7 +308,7 @@ export class BotDriver {
     this._clean = moment ? 0 : (this._clean || 0) + v * dt;
     if (this._clean > 400) { this._clean = 0; if (this.carGrip < 0.95 * this.peak) { this.carGrip = Math.min(0.95 * this.peak, this.carGrip * 1.005); this._corners(); } }
     // its own deliberate mistakes don't teach it anything
-    if (moment && (this._lastLearn === undefined || ((idx - this._lastLearn + M) % M) * this.step > 60)) { if (this.learning && !this.mistake) this._learnFrom(idx); this._lastLearn = idx; this.moments = (this.moments || 0) + 1; }
+    if (moment && (this._lastLearn === undefined || ((idx - this._lastLearn + M) % M) * this.step > 60)) { if (this.learning && !this.mistake && !this.drift) this._learnFrom(idx); this._lastLearn = idx; this.moments = (this.moments || 0) + 1; }
     const ff = Math.atan(cfg.geometry.wheelbase * this.curv[ai]);
     // catch slides: countersteer with the body slip angle once the rear steps out
     const beta = car.telemetry.slipAngle || 0, slide = Math.max(0, Math.abs(beta) - 0.05);
@@ -323,7 +335,51 @@ export class BotDriver {
     // understeer governor: out of steering lock means the corner is taken too fast, so back off until it comes round
     const steerCmd = steerAng / (cfg.steering.maxAngle * Math.PI / 180);
     this.usGov = Math.max(0.68, Math.min(1, this.usGov + (Math.abs(steerCmd) > 0.95 && v > 6 ? -0.5 : 0.25) * dt));
+    if (this.drift && drifting) { this._driftInput(dt, v, beta, heading, cross, ff, want); return; }
     car.setInput({ steer: Math.max(-1, Math.min(1, steerCmd)), throttle: brk > 0 ? Math.min(this.thr, 0.1) : this.thr, brake: brk, handbrake: 0, clutch: 0 });
+  }
+
+  /**
+   * Holding a drift: a short handbrake flick turns the car in, then the throttle holds the body slip angle near the
+   * target (more power, more angle) while the front wheels point along the direction of travel (countersteer), with
+   * corrections to follow the line. beta + = travelling to the right of where the car points; dir + = a right-hander.
+   */
+  _driftInput(dt, v, beta, heading, cross, ff, want) {
+    const dr = this.drift, cfg = this.car.config, maxA = cfg.steering.maxAngle * Math.PI / 180;
+    const rate = dr.t > 0 ? (beta - dr.prev) / dt : 0; dr.prev = beta; dr.t += dt;
+    const target = -dr.dir * dr.angle, err = target - beta;                   // err < 0 in a right-hander: rotate more to the right
+    const into = -dr.dir * beta;                                              // slip angle the right way round (+ = drifting)
+    const over = v - want * 0.88;                                             // a drift needs a little less speed than gripping
+    const wide = -dr.dir * (this.lateral(this.car.body.position, this.idx) - this.d[this.idx] - this.lat);   // m outside the line
+    if (dr.flicked && wide > 3.5) { this.drift = null; this.driftBails++; return this._steerOnly(dt, beta, heading, cross, ff, maxA); }   // running out of road: grip it
+    if (!dr.flicked && over > 1) {                                            // first scrub off the extra speed, in a straight line
+      this.car.setInput({ steer: Math.max(-1, Math.min(1, (ff + 0.7 * heading - Math.atan((1.4 * cross) / (v + 3))) / maxA)), throttle: 0, brake: Math.min(0.7, over * 0.2), handbrake: 0, clutch: 0 });
+      return;
+    }
+    if (!dr.flicked && into > dr.angle * 0.45) dr.flicked = true;
+    dr.hb = (dr.hb || 0) + (dr.flicked ? 0 : dt);
+    if (!dr.flicked && dr.hb > 0.5) dr.flicked = true;                       // it won't come round: drive it out on the throttle
+    // heading is measured from the body; the car travels along body + beta, so steer the travel direction to the line
+    const headV = heading - beta;
+    let steer, thr, hb = 0;
+    if (!dr.flicked) { steer = ff + dr.dir * 0.3; thr = 0.25; hb = 0.7; }     // the flick: turn in and lock the rear briefly
+    else {
+      // front wheels along the travel direction (countersteer), steer the travel onto the line, and damp the rotation
+      steer = beta + ff + 0.8 * headV - Math.atan((1.2 * cross) / (v + 3)) - 0.6 * err + 0.12 * rate;
+      // throttle holds the angle: more when it's too small, less when it's too big or still growing fast
+      // running wide: ease off, which tightens the line (a slower car turns tighter)
+      thr = 0.45 + 2.0 * (dr.angle - into) - 0.25 * (-dr.dir * rate) - Math.max(0, over) * 0.1 - Math.max(0, wide - 0.5) * 0.18;
+      thr = Math.max(0.05, Math.min(1, thr));
+    }
+    this.thr = thr;
+    this.car.setInput({ steer: Math.max(-1, Math.min(1, steer / maxA)), throttle: thr, brake: wide > 1.5 && dr.flicked ? Math.min(0.4, (wide - 1.5) * 0.2) : 0, handbrake: hb, clutch: 0 });
+  }
+
+  /** leaving a drift early: steer to catch it and brake gently */
+  _steerOnly(dt, beta, heading, cross, ff, maxA) {
+    const v = this.car.speed, slide = Math.max(0, Math.abs(beta) - 0.05);
+    const steer = ff + 0.9 * heading - Math.atan((1.4 * cross) / (v + 3)) + Math.sign(beta) * slide * 0.9;
+    this.car.setInput({ steer: Math.max(-1, Math.min(1, steer / maxA)), throttle: 0, brake: 0.3, handbrake: 0, clutch: 0 });
   }
 }
 
