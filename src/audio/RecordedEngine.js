@@ -36,14 +36,15 @@ export class RecordedEngine {
     this.ctx = ctx; this.recording = recording; this.next = 0; this.last = -1;
     this.filter = ctx.createBiquadFilter(); this.filter.type = 'lowpass'; this.filter.Q.value = 0.7;
     this.bus = ctx.createGain(); this.bus.gain.value = 2.6;
-    this.filter.connect(this.bus).connect(out);
+    this.presence = ctx.createBiquadFilter(); this.presence.type = 'peaking'; this.presence.frequency.value = 2500; this.presence.Q.value = 0.8; this.presence.gain.value = 4;
+    this.filter.connect(this.presence).connect(this.bus).connect(out);
   }
 
   /** call every frame; schedules the slices for the next tenth of a second. revs 0..1, dop = Doppler and per-car pitch */
   update(revs, load, rpm, dop) {
     const { ctx, recording: { buffer, marks } } = this, now = ctx.currentTime;
     const note = lerpTable(NOTE, revs) * dop;
-    this.filter.frequency.setTargetAtTime(Math.min(ctx.sampleRate * 0.45, 1500 + rpm * 0.4 + load * 4000), now, 0.05);   // muffled off the throttle
+    this.filter.frequency.setTargetAtTime(Math.min(ctx.sampleRate * 0.45, 4500 + rpm * 0.6 + load * 5000), now, 0.05);   // a little softer off the throttle
     if (this.next < now) this.next = now + 0.01;
     while (this.next < now + 0.12) {
       const hop = Math.max(2, Math.round(SLICE * note)) / note, length = 2 * hop;   // a whole number of firing pulses
