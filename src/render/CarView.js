@@ -25,7 +25,7 @@ export class CarView {
     this.blob.rotation.order = 'YXZ'; this.blob.rotation.x = -Math.PI / 2; this.blob.renderOrder = 2; this.blob.frustumCulled = false;
     scene.add(this.blob);
     // headlight pool: one additive quad of light on the road ahead (no real lights, so it costs next to nothing)
-    this.pool = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 1, 12), new THREE.MeshBasicMaterial({ map: poolTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false, color: 0xfff0cc, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }));
+    this.pool = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 14, 38), new THREE.MeshBasicMaterial({ map: poolTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false, color: 0xfff0cc, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }));
     this.pool.rotation.order = 'YXZ'; this.pool.rotation.x = -Math.PI / 2; this.pool.renderOrder = 3; this.pool.frustumCulled = false; this.pool.visible = false;
     scene.add(this.pool);
     this.headMats = [];            // the lamps' materials: they glow when the light goes
@@ -757,12 +757,12 @@ export class CarView {
         this.pool.position.set(px, vehicle.world.heightAt(px, pz, false) + 0.05, pz);
         this.pool.rotation.y = this.blob.rotation.y;
         this.pool.material.opacity = 0.62 * dark;
-        // lie on the road: lift or drop each row of the strip to the ground under it, so crests and dips don't bury the light
+        // lie on the road: drop every point of the patch (one a metre) onto the ground and ramps under it, so banking, crests and dips can't poke through in zigzags
         this.pool.updateMatrixWorld(true);
         const pg = this.pool.geometry.attributes.position, py = this.pool.position.y;
         for (let i = 0; i < pg.count; i++) {
           _v.set(pg.getX(i), pg.getY(i), 0).applyMatrix4(this.pool.matrixWorld);
-          pg.setZ(i, vehicle.world.heightAt(_v.x, _v.z, false) + 0.05 - py);
+          pg.setZ(i, vehicle.world.heightAt(_v.x, _v.z) + 0.07 - py);
         }
         pg.needsUpdate = true;
       }
