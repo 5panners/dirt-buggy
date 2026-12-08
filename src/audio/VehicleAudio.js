@@ -1,5 +1,5 @@
 // WebAudio. A shared mixer (volumes saved in the browser) plus a complete sound model per car:
-//   engine (loops of a real engine, assets/engine.wav and engine-high.wav, sped up with the revs; synth oscillators until it has loaded
+//   engine (a loop of a real engine, assets/engine.wav, sped up with the revs; synth oscillators until it has loaded
 //   or if it can't), intake noise, turbo whine, tyre squeal, loose-surface rumble,
 //   kerb rumble, wall scrape, wind (own car only), and one-shot impacts (landings, bumps, wall and car hits).
 // The player's car plays straight to the speakers; every opponent is its own voice, placed in space:
@@ -12,10 +12,9 @@ export const AUDIO_DEFAULTS = {
 };
 const KEY = 'dirtBuggy.audio';
 const SPEED_OF_SOUND = 343;
-const ENGINE_FILES = ['engine.wav', 'engine-high.wav'].map((f) => new URL(`../../assets/${f}`, import.meta.url));
-const BASE_HZ = 55, HIGH_HZ = 105;                      // the engine note recorded in each
-// the base loop's playback speed at idle, at mid revs and at the redline (this sets the engine note for both loops)
-const RATE_IDLE = 0.95, RATE_MID = 2.07, RATE_RED = 2.55;
+const ENGINE_FILE = new URL('../../assets/engine.wav', import.meta.url);
+// loop playback speed at idle, at mid revs and at the redline (the recording's note is ~105 Hz, so about 52-140 Hz)
+const RATE_IDLE = 0.5, RATE_MID = 1.08, RATE_RED = 1.33;
 
 export class VehicleAudio {
   constructor() {
@@ -42,7 +41,7 @@ export class VehicleAudio {
     this._applyMaster();
     this.player = new CarVoice(this, null, { spatial: false });
     const load = (url) => fetch(url).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status)))).then((b) => ctx.decodeAudioData(b));
-    Promise.all(ENGINE_FILES.map(load)).then(([base, high]) => { this.highBuf = high; this.engineBuf = base; }).catch((e) => console.warn('engine sample not loaded, using the synth', e));
+    load(ENGINE_FILE).then((buf) => { this.engineBuf = buf; }).catch((e) => console.warn('engine sample not loaded, using the synth', e));
   }
 
   _applyMaster() {
@@ -192,12 +191,7 @@ class CarVoice {
     const ctx = this.m.ctx;
     this.synthOut.disconnect(); this.osc.forEach((o) => o.stop());
     this.sample = ctx.createBufferSource(); this.sample.buffer = this.m.engineBuf; this.sample.loop = true;
-    this.baseGain = ctx.createGain(); this.sample.connect(this.baseGain).connect(this.engFilter);
-    this.sample.start(0, Math.random() * this.m.engineBuf.duration);                    // cars out of step with each other
-    // the high-rev recording, cross-faded in above mid revs so the base loop is never stretched far enough to turn tinny
-    this.high = ctx.createBufferSource(); this.high.buffer = this.m.highBuf; this.high.loop = true;
-    this.highGain = ctx.createGain(); this.highGain.gain.value = 0;
-    this.high.connect(this.highGain).connect(this.engFilter); this.high.start(0, Math.random() * this.m.highBuf.duration);
+    this.sample.connect(this.engFilter); this.sample.start(0, Math.random() * this.m.engineBuf.duration);   // cars out of step with each other
   }
 
   /** a one-shot impact: a low thump, plus a metallic crunch when it is a hard hit */
@@ -243,11 +237,7 @@ class CarVoice {
     if (this.sample) {
       const idle = vehicle.config.engine.idleRPM || 1000, revs = Math.max(-0.15, (rpm - idle) / (red - idle));
       const rate = revs < 0.5 ? RATE_IDLE + (RATE_MID - RATE_IDLE) * revs * 2 : RATE_MID + (RATE_RED - RATE_MID) * (revs - 0.5) * 2;
-      const mix = Math.max(0, Math.min(1, (revs - 0.4) / 0.35));                          // 0 = base loop only, 1 = high loop only
       this.sample.playbackRate.setTargetAtTime(rate * dop, t, k);
-      this.high.playbackRate.setTargetAtTime(rate * (BASE_HZ / HIGH_HZ) * dop, t, k);   // the same engine note
-      this.baseGain.gain.setTargetAtTime(Math.cos(mix * Math.PI / 2), t, k);
-      this.highGain.gain.setTargetAtTime(Math.sin(mix * Math.PI / 2), t, k);
       // muffled off the throttle, open on it
       this.engFilter.frequency.setTargetAtTime(Math.min(ctx.sampleRate * 0.45, 7000, 900 + rpm * 0.5 + load * 5000), t, k);
     } else this.engFilter.frequency.setTargetAtTime(250 + rpm * 0.25 + load * 1800, t, k);
@@ -293,7 +283,7 @@ class CarVoice {
 
   dispose() {
     const stop = (n) => { try { n.stop?.(); } catch { /* already stopped */ } };
-    this.osc.forEach(stop); if (this.sample) { stop(this.sample); stop(this.high); } this.noises.forEach(stop); stop(this.kerbLfo); if (this.whine) stop(this.whine);
+    this.osc.forEach(stop); if (this.sample) stop(this.sample); this.noises.forEach(stop); stop(this.kerbLfo); if (this.whine) stop(this.whine);
     try { this.out.disconnect(); } catch { /* ignore */ }
   }
 }
