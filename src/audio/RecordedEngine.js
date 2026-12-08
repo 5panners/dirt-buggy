@@ -4,7 +4,7 @@
 
 export const RECORDING = { file: 'engine-idle.wav', hz: 60.5, start: 0 };   // its engine note (Hz), from its spectrum
 const SLICE = 0.09;                                            // a slice lasts about twice this (s)
-const NOTE = [[0, 88], [0.12, 112], [0.5, 170], [1, 240]];   // the note to play: [place in the rev range, Hz]
+const NOTE = [[0, 88], [0.12, 118], [0.5, 230], [1, 400]];   // the note to play: [place in the rev range, Hz]
 
 function lerpTable(table, x) {
   if (x <= table[0][0]) return table[0][1];
