@@ -1,12 +1,12 @@
 // Procedural WebAudio. A shared mixer (volumes saved in the browser) plus a complete sound model per car:
-//   engine (slices of a recorded rev-up, SweepEngine.js; a synth until it has loaded or if it can't), intake noise,
+//   engine (slices of a recording, RecordedEngine.js; a synth until it has loaded or if it can't), intake noise,
 //   turbo whine, tyre squeal, loose-surface rumble,
 //   kerb rumble, wall scrape, wind (own car only), and one-shot impacts (landings, bumps, wall and car hits).
 // The player's car plays straight to the speakers; every opponent is its own voice, placed in space:
 // volume falls with distance, stereo pan follows its bearing, high frequencies roll off, and the pitch
 // shifts with the closing speed (Doppler).
 
-import { SweepEngine, analyseSweep } from './SweepEngine.js';
+import { RecordedEngine, analyseEngine } from './RecordedEngine.js';
 
 export const AUDIO_DEFAULTS = {
   master: 0.5, engine: 1, tyres: 1, impacts: 1, wind: 1, opponents: 1, commentary: 1,
@@ -14,7 +14,7 @@ export const AUDIO_DEFAULTS = {
 };
 const KEY = 'dirtBuggy.audio';
 const SPEED_OF_SOUND = 343;
-const SWEEP_FILE = new URL('../../assets/engine-sweep.wav', import.meta.url);
+const ENGINE_FILE = new URL('../../assets/engine-mid.wav', import.meta.url);
 
 /**
  * One full engine cycle (two crank turns) as a waveform. The strong harmonics are the firing note (every cyl-th); the
@@ -56,8 +56,8 @@ export class VehicleAudio {
     this.shaperCurve = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; this.shaperCurve[i] = Math.tanh(x * 2.5); }
     this._applyMaster();
     this.player = new CarVoice(this, null, { spatial: false });
-    fetch(SWEEP_FILE).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status)))).then((b) => ctx.decodeAudioData(b))
-      .then((buf) => { this.sweep = analyseSweep(buf); }).catch((e) => console.warn('engine recording not loaded, using the synth', e));
+    fetch(ENGINE_FILE).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status)))).then((b) => ctx.decodeAudioData(b))
+      .then((buf) => { this.recording = analyseEngine(buf); }).catch((e) => console.warn('engine recording not loaded, using the synth', e));
   }
 
   _applyMaster() {
@@ -250,7 +250,7 @@ class CarVoice {
     }
     this._silent = false;
     const dop = (sp ? sp.doppler : 1) * this.detune;
-    if (!this.recorded && m.sweep) { this.recorded = new SweepEngine(ctx, m.sweep, this.engGain); this.synthOut.gain.value = 0; }
+    if (!this.recorded && m.recording) { this.recorded = new RecordedEngine(ctx, m.recording, this.engGain); this.synthOut.gain.value = 0; }
     const e = vehicle.drivetrain.engine, cyl = vehicle.config.engine.cylinders || 4, rpm = e.rpm, load = Math.max(0, e.effectiveThrottle ?? 0);
     const fire = (rpm / 60) * (cyl / 2) * dop, red = vehicle.config.engine.redlineRPM;
     const idle = vehicle.config.engine.idleRPM || 1000, revs = Math.max(0, Math.min(1, (rpm - idle) / (red - idle)));

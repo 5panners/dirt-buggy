@@ -62,10 +62,10 @@ Gamepads work too (same default mapping as the Vehicle Sim).
 
 ## Engine sound
 
-`assets/engine-sweep.wav` is a supplied recording of an engine revving up (`engine_mid.mp3`). `src/audio/SweepEngine.js`
-finds its firing pulses and, for the current revs, plays overlapping ~45 ms slices from the part of the sweep nearest
-that pitch (78 Hz at idle to 225 Hz at the redline), picked at random so nothing loops. A synth engine plays until the
-file has loaded, or if it can't.
+`assets/engine-mid.wav` is a supplied 8 s recording of an engine held at steady revs (`car_mid2.wav`).
+`src/audio/RecordedEngine.js` finds its firing pulses and plays overlapping slices from random places in it, pitched to
+follow the revs (88 Hz at idle to 240 Hz at the redline), so nothing loops. A synth engine plays until the file has
+loaded, or if it can't.
 
 ## Where it comes from
 
