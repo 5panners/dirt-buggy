@@ -155,8 +155,9 @@ class CarVoice {
     // engine
     this.engGain = make(); this.engFilter = ctx.createBiquadFilter(); this.engFilter.type = 'lowpass'; this.engFilter.Q.value = 2;
     const shaper = ctx.createWaveShaper(); shaper.curve = mixer.shaperCurve;
-    this.osc = ['sawtooth', 'square', 'triangle'].map((type) => { const o = ctx.createOscillator(); o.type = type; return o; });
-    [0.5, 0.25, 0.6].forEach((gv, i) => { const g = ctx.createGain(); g.gain.value = gv; this.osc[i].connect(g).connect(shaper); this.osc[i].start(); });
+    // one engine note (the firing frequency) with only a quiet octave under it for body: louder or lower layers are heard as a second engine
+    this.osc = ['sawtooth', 'square'].map((type) => { const o = ctx.createOscillator(); o.type = type; return o; });
+    [0.75, 0.12].forEach((gv, i) => { const g = ctx.createGain(); g.gain.value = gv; this.osc[i].connect(g).connect(shaper); this.osc[i].start(); });
     shaper.connect(this.engFilter).connect(this.engGain);
     this.intakeGain = make(); this.intakeFilter = ctx.createBiquadFilter(); this.intakeFilter.type = 'bandpass'; this.intakeFilter.Q.value = 1.5;
     noise().connect(this.intakeFilter).connect(this.intakeGain);
@@ -216,7 +217,7 @@ class CarVoice {
     const dop = (sp ? sp.doppler : 1) * this.detune;
     const e = vehicle.drivetrain.engine, cyl = vehicle.config.engine.cylinders || 4, rpm = e.rpm, load = Math.max(0, e.effectiveThrottle ?? 0);
     const fire = (rpm / 60) * (cyl / 2) * dop, red = vehicle.config.engine.redlineRPM;
-    this.osc[0].frequency.setTargetAtTime(fire, t, k); this.osc[1].frequency.setTargetAtTime(fire * 0.5, t, k); this.osc[2].frequency.setTargetAtTime(fire * 0.25, t, k);
+    this.osc[0].frequency.setTargetAtTime(fire, t, k); this.osc[1].frequency.setTargetAtTime(fire * 0.5, t, k);
     this.engFilter.frequency.setTargetAtTime(250 + rpm * 0.25 + load * 1800, t, k);
     this.engGain.gain.setTargetAtTime((0.10 + load * 0.16) * S.engine * (sp ? 0.85 : 1), t, k);
     this.intakeFilter.frequency.setTargetAtTime((400 + rpm * 0.4) * dop, t, k);
