@@ -60,6 +60,12 @@ no calibration for this track and learn the Rascal's grip as they drive. `node t
 headless race.
 Gamepads work too (same default mapping as the Vehicle Sim).
 
+## Engine sound
+
+`assets/engine.wav` is a 0.4 s seamless loop cut from a supplied recording (`car_engine1.mp3`), with its slight pitch
+rise flattened to a steady 70 Hz. Each car plays it at 0.75x at idle up to 2.6x at the redline, louder and brighter
+on the throttle. The old synth plays until it has loaded, or if it can't.
+
 ## Where it comes from
 
 The physics and the buggy are copied from the Vehicle Sim (`../Vehicle Sim`), not linked, so this app stands alone:

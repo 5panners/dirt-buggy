@@ -1,5 +1,6 @@
-// Procedural WebAudio. A shared mixer (volumes saved in the browser) plus a complete sound model per car:
-//   engine (firing-frequency oscillators + intake noise, turbo whine), tyre squeal, loose-surface rumble,
+// WebAudio. A shared mixer (volumes saved in the browser) plus a complete sound model per car:
+//   engine (a loop of a real engine, assets/engine.wav, sped up with the revs; synth oscillators until it has loaded
+//   or if it can't), intake noise, turbo whine, tyre squeal, loose-surface rumble,
 //   kerb rumble, wall scrape, wind (own car only), and one-shot impacts (landings, bumps, wall and car hits).
 // The player's car plays straight to the speakers; every opponent is its own voice, placed in space:
 // volume falls with distance, stereo pan follows its bearing, high frequencies roll off, and the pitch
@@ -11,6 +12,8 @@ export const AUDIO_DEFAULTS = {
 };
 const KEY = 'dirtBuggy.audio';
 const SPEED_OF_SOUND = 343;
+const ENGINE_FILE = new URL('../../assets/engine.wav', import.meta.url);
+const RATE_IDLE = 0.75, RATE_RED = 2.6;                 // loop playback speed at idle and at the redline
 
 export class VehicleAudio {
   constructor() {
@@ -36,6 +39,8 @@ export class VehicleAudio {
     this.shaperCurve = new Float32Array(1024); for (let i = 0; i < 1024; i++) { const x = i / 512 - 1; this.shaperCurve[i] = Math.tanh(x * 2.5); }
     this._applyMaster();
     this.player = new CarVoice(this, null, { spatial: false });
+    fetch(ENGINE_FILE).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(r.status)))).then((b) => ctx.decodeAudioData(b))
+      .then((buf) => { this.engineBuf = buf; }).catch((e) => console.warn('engine sample not loaded, using the synth', e));
   }
 
   _applyMaster() {
@@ -153,12 +158,13 @@ class CarVoice {
     const make = (gain = 0) => { const g = ctx.createGain(); g.gain.value = gain; g.connect(this.out); return g; };
 
     // engine
-    this.engGain = make(); this.engFilter = ctx.createBiquadFilter(); this.engFilter.type = 'lowpass'; this.engFilter.Q.value = 2;
+    this.engGain = make(); this.engFilter = ctx.createBiquadFilter(); this.engFilter.type = 'lowpass'; this.engFilter.Q.value = 0.7;
     const shaper = ctx.createWaveShaper(); shaper.curve = mixer.shaperCurve;
     // one engine note (the firing frequency) with only a quiet octave under it for body: louder or lower layers are heard as a second engine
     this.osc = ['sawtooth', 'square'].map((type) => { const o = ctx.createOscillator(); o.type = type; return o; });
     [0.75, 0.12].forEach((gv, i) => { const g = ctx.createGain(); g.gain.value = gv; this.osc[i].connect(g).connect(shaper); this.osc[i].start(); });
     shaper.connect(this.engFilter).connect(this.engGain);
+    this.synthOut = shaper; this.sample = null;
     this.intakeGain = make(); this.intakeFilter = ctx.createBiquadFilter(); this.intakeFilter.type = 'bandpass'; this.intakeFilter.Q.value = 1.5;
     noise().connect(this.intakeFilter).connect(this.intakeGain);
     // turbo whistle (only for boosted cars)
@@ -177,6 +183,14 @@ class CarVoice {
     noise().connect(this.scrapeFilter).connect(this.scrapeGain);
     if (!spatial) { this.windGain = make(); const wf = ctx.createBiquadFilter(); wf.type = 'highpass'; wf.frequency.value = 400; noise().connect(wf).connect(this.windGain); }
     this.fx = make(1);                                                                        // one-shot sounds go through here
+  }
+
+  /** swap the synth for the recorded loop, once it has loaded */
+  _useSample() {
+    const ctx = this.m.ctx;
+    this.synthOut.disconnect(); this.osc.forEach((o) => o.stop());
+    this.sample = ctx.createBufferSource(); this.sample.buffer = this.m.engineBuf; this.sample.loop = true;
+    this.sample.connect(this.engFilter); this.sample.start(0, Math.random() * this.m.engineBuf.duration);   // cars out of step with each other
   }
 
   /** a one-shot impact: a low thump, plus a metallic crunch when it is a hard hit */
@@ -218,8 +232,13 @@ class CarVoice {
     const e = vehicle.drivetrain.engine, cyl = vehicle.config.engine.cylinders || 4, rpm = e.rpm, load = Math.max(0, e.effectiveThrottle ?? 0);
     const fire = (rpm / 60) * (cyl / 2) * dop, red = vehicle.config.engine.redlineRPM;
     this.osc[0].frequency.setTargetAtTime(fire, t, k); this.osc[1].frequency.setTargetAtTime(fire * 0.5, t, k);
-    this.engFilter.frequency.setTargetAtTime(250 + rpm * 0.25 + load * 1800, t, k);
-    this.engGain.gain.setTargetAtTime((0.10 + load * 0.16) * S.engine * (sp ? 0.85 : 1), t, k);
+    if (!this.sample && m.engineBuf) this._useSample();
+    if (this.sample) {
+      const idle = vehicle.config.engine.idleRPM || 1000, revs = Math.max(-0.15, (rpm - idle) / (red - idle));
+      this.sample.playbackRate.setTargetAtTime((RATE_IDLE + (RATE_RED - RATE_IDLE) * revs) * dop, t, k);
+      this.engFilter.frequency.setTargetAtTime(Math.min(ctx.sampleRate * 0.45, 900 + rpm * 0.5 + load * 5000), t, k);      // muffled off the throttle, open on it
+    } else this.engFilter.frequency.setTargetAtTime(250 + rpm * 0.25 + load * 1800, t, k);
+    this.engGain.gain.setTargetAtTime((this.sample ? 0.28 + load * 0.32 : 0.10 + load * 0.16) * S.engine * (sp ? 0.85 : 1), t, k);
     this.intakeFilter.frequency.setTargetAtTime((400 + rpm * 0.4) * dop, t, k);
     this.intakeGain.gain.setTargetAtTime(load * 0.05 * (rpm / red) * S.engine, t, k);
     if (this.turbo) { this.whine.frequency.setTargetAtTime((1400 + rpm * 0.95) * dop, t, k); this.whineGain.gain.setTargetAtTime(load * 0.014 * Math.min(1, rpm / (red * 0.6)) * S.engine, t, 0.08); }
@@ -261,7 +280,7 @@ class CarVoice {
 
   dispose() {
     const stop = (n) => { try { n.stop?.(); } catch { /* already stopped */ } };
-    this.osc.forEach(stop); this.noises.forEach(stop); stop(this.kerbLfo); if (this.whine) stop(this.whine);
+    this.osc.forEach(stop); if (this.sample) stop(this.sample); this.noises.forEach(stop); stop(this.kerbLfo); if (this.whine) stop(this.whine);
     try { this.out.disconnect(); } catch { /* ignore */ }
   }
 }
