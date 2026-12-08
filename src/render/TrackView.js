@@ -61,7 +61,7 @@ export class TrackView {
       const k = j * S * n + i * S, x = i * S * res - half, z = j * S * res - half, q = j * m + i;
       H[q] = w.height[k];
       // road courses draw the tarmac and kerbs as their own clean-edged strips (_kerbs), so the ground under them is grass
-      const own = w.map.kerbStrips && (w.surface[k] === SURF.Asphalt || w.surface[k] === SURF.Kerb);
+      const own = w.map.kerbStrips && (w.surface[k] === SURF[w.map.roadSurface ?? 'Asphalt'] || w.surface[k] === SURF.Kerb);
       const sid = own ? SURF.Grass : w.surface[k], c = SURFACES[sid].color;
       let r = c[0], g = c[1], b = c[2];
       const nz = valueNoise(x * 0.08, z * 0.08) * 0.5 + valueNoise(x * 0.3, z * 0.3) * 0.25;
@@ -298,7 +298,7 @@ export class TrackView {
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     geo.computeVertexNormals();
-    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0x8d8a82, roughness: 0.9, side: THREE.DoubleSide, flatShading: true }));
+    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: w.map.roadSurface === 'Dirt' ? 0x7a4a2c : 0x8d8a82, roughness: 0.9, side: THREE.DoubleSide, flatShading: true }));
     mesh.castShadow = true; mesh.receiveShadow = true;
     this.scene.add(mesh);
   }
@@ -323,7 +323,7 @@ export class TrackView {
     geo.setIndex(index);
     geo.computeVertexNormals();
     const mat = new THREE.MeshStandardMaterial({ map: noiseTexture(), roughness: 0.95, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1 });
-    mat.color.setRGB(...SURFACES[SURF.Asphalt].color);
+    mat.color.setRGB(...(w.map.roadSurface === 'Dirt' ? [0.5, 0.29, 0.17] : SURFACES[SURF.Asphalt].color));   // red clay, as on the oval
     const mesh = new THREE.Mesh(geo, mat);
     mesh.receiveShadow = true;
     this.scene.add(mesh);

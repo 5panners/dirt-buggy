@@ -20,7 +20,7 @@ the last one you picked is preselected. **Esc > Race > Change circuit** comes ba
 | Kestrel Park | 1110 m mini GP road course | 9 corners, 20 m hairpin | Asphalt, kerbs, gravel traps | flat |
 | Ardenne Ring (after Spa) | 1860 m, fast and flowing | 12 corners, 23 m tightest | Asphalt, kerbs, gravel traps | 33 m: the dip and steep climb, a long uphill straight |
 | Corkscrew Hills (after Laguna Seca) | 1070 m | 9 corners, 21 m tightest | Asphalt, kerbs, gravel traps | 36 m: a long climb, then a blind left-right dropping at 20% |
-| Pretzel Park | 998 m | 8 corners, two crossings | Asphalt, kerbs | flat; a level crossroads, and a 2 m kicker that jumps the cross road onto a landing ramp |
+| Pretzel Park | 998 m | 8 corners, two crossings | Dirt | flat; a level crossroads, and a 2 m kicker that jumps the cross road onto a landing ramp |
 
 The oval comes from `makeOval` in `src/world/oval.js`.
 The road courses are `src/world/roadcourses.js`, all built by `makeCircuit` from control points `[x, z, height]`

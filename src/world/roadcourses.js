@@ -23,6 +23,7 @@ const cr = (a, b, c, d, t) => 0.5 * ((2 * b) + (-a + c) * t + (2 * a - 5 * b + 4
  *   jump          [x, z, dx, dz] (layout coordinates): the crossing nearest (x, z) gets a jump for the branch heading along
  *                 (dx, dz): a kicker before the other road and a landing ramp after it. Every other place the track crosses
  *                 itself is a flat crossroads. Kerbs and barriers stop short of the other road at every crossing.
+ *   surface       'Asphalt' (default) or 'Dirt': a dirt road has no kerbs, and the bots allow for its grip
  *   jumpShape     { kickLen, kickH, curve, margin, landLen, landH, lead } to change the jump's ramps (m)
  */
 export function makeCircuit(o) {
@@ -92,7 +93,9 @@ export function makeCircuit(o) {
   const spawnList = o.spawns ?? [];
   return {
     id: o.id, name: o.name, blurb: o.blurb, accent: o.accent ?? '#e03a3e',
-    surfaceName: 'Asphalt',
+    surfaceName: o.surface ?? 'Asphalt',
+    roadSurface: o.surface ?? 'Asphalt',
+    surfaceAwareBots: (o.surface ?? 'Asphalt') !== 'Asphalt',
     surfaceNote: rise ? `${rise} m elevation` : crossings.length ? `${crossings.length} crossing${crossings.length > 1 ? 's' : ''}` : 'flat',
     crossings,
     // the jump: a kicker ending a few metres before the other road, and a landing ramp starting as far past it
@@ -101,13 +104,14 @@ export function makeCircuit(o) {
       for (const c of crossings) {
         if (!c.jump) continue;
         const [ux, uz] = c.jump, d = clear(c, J.margin), yaw = Math.atan2(ux, uz), wdt = WIDTH + 3.4;
-        out.push({ type: 'kicker', x: c.x - ux * (d + J.kickLen / 2), z: c.z - uz * (d + J.kickLen / 2), yaw, length: J.kickLen, width: wdt, height: J.kickH, curve: J.curve, surface: SURF.Asphalt });
-        out.push({ type: 'landing', x: c.x + ux * (d + J.landLen / 2), z: c.z + uz * (d + J.landLen / 2), yaw, length: J.landLen, width: wdt, height: J.landH, lead: J.lead, surface: SURF.Asphalt });
+        out.push({ type: 'kicker', x: c.x - ux * (d + J.kickLen / 2), z: c.z - uz * (d + J.kickLen / 2), yaw, length: J.kickLen, width: wdt, height: J.kickH, curve: J.curve, surface: SURF[o.surface ?? 'Asphalt'] });
+        out.push({ type: 'landing', x: c.x + ux * (d + J.landLen / 2), z: c.z + uz * (d + J.landLen / 2), yaw, length: J.landLen, width: wdt, height: J.landH, lead: J.lead, surface: SURF[o.surface ?? 'Asphalt'] });
       }
       return out;
     },
     // no kerbs where the track crosses itself (they'd be painted across the other road), nor over the jump's gap
     prepare(world) {
+      if (o.surface === 'Dirt') for (const s of world.track) s.kerb = false;
       for (const s of world.track) for (const c of crossings) if (Math.hypot(s.x - c.x, s.z - c.z) < clear(c)) s.kerb = false;
       // the run-up, flight and landing of the jump (bots hold their line through it: no passing, no drifting)
       for (const s of world.track) for (const c of crossings) {
@@ -201,13 +205,13 @@ export const CORKSCREW = makeCircuit({
   spawns: [['Turn 2 hairpin', 0.08], ['The climb', 0.3], ['Corkscrew', 0.52], ['Downhill sweep', 0.65]],
 });
 
-// Pretzel Park: a 1 km pretzel of three loops on tarmac that crosses itself twice, both times at right angles on long
+// Pretzel Park: a 1 km pretzel of three loops on dirt that crosses itself twice, both times at right angles on long
 // diagonal straights. Going one way through the left-hand crossroads it is flat (watch for traffic); through the
 // right-hand one, the diagonal out of the middle loop kicks up over the cross road and lands on a ramp beyond it.
 // The line is on the left loop's long side, heading up it.
 export const PRETZEL = makeCircuit({
-  id: 'pretzel', name: 'Pretzel Park', accent: '#e0892a', scale: 0.9,
-  blurb: 'A 1 km pretzel that crosses itself twice: a flat crossroads where you meet the traffic, and a jump clean over it.',
+  id: 'pretzel', name: 'Pretzel Park', accent: '#e0892a', scale: 0.9, surface: 'Dirt',
+  blurb: 'A 1 km dirt pretzel that crosses itself twice: a flat crossroads where you meet the traffic, and a jump clean over it.',
   width: 11,
   ctrl: [[-185, 10], [-182, 45], [-160, 62], [-130, 60], [-106, 36], [-88, 18], [-70, 0], [-52, -18], [-34, -36],
     [-10, -50], [10, -50], [34, -36], [52, -18], [70, 0], [88, 18], [106, 36], [130, 60], [160, 62], [182, 45], [185, 10],

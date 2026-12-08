@@ -271,7 +271,7 @@ export class World {
           if (flatArr) flatArr[k] = fw;
           const t = smoothstep(hw + 1.5 + fw, hw + blend + fw, d);
           h = lerp(trackH[k], h, t);
-          if (d <= hw) surf = SURF.Asphalt;
+          if (d <= hw) surf = SURF[map.roadSurface ?? 'Asphalt'];
           else if (d <= hw + 1.2 && s.kerb && !(trackLat[k] > 0 && s.noKerbR)) surf = SURF.Kerb;
           else if (d <= hw + runoff) surf = SURF.Asphalt; // run-off strip
           else if (gravel[k]) surf = SURF.Gravel;
