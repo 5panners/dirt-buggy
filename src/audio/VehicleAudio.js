@@ -13,6 +13,18 @@ export const AUDIO_DEFAULTS = {
   spatial: true, doppler: true, muted: false,
 };
 const KEY = 'dirtBuggy.audio';
+
+/** everything about the engine sound, tuned on the Engine tab (Esc) and kept in the browser */
+export const ENGINE_TUNE_DEFAULTS = {
+  source: 'recording',                                  // or 'synth'
+  pitchIdle: 1, pitchMid: 2.6, pitchTop: 4.5, pitchCurve: 1,   // playback speed × the recording at idle, half revs, redline
+  volume: 1, throttleBoost: 1, revsBoost: 1, idleVolume: 1,     // multipliers on the built-in levels
+  brightIdle: 4500, brightRevs: 0.6, brightThrottle: 5000, resonance: 0.7,   // low-pass: Hz, + Hz per rpm, + Hz on throttle
+  bass: 0, presence: 4, presenceHz: 2500, grit: 0,               // dB, dB, Hz, 0..1 soft clipping
+  slice: 90,                                                     // ms; slices overlap by half
+  intake: 1, turbo: 1,                                           // the extra noises
+};
+const TUNE_KEY = 'dirtBuggy.engineTune';
 const SPEED_OF_SOUND = 343;
 
 /**
@@ -36,7 +48,29 @@ export class VehicleAudio {
     this.ctx = null; this.paused = false; this.voices = new Map();
     this.settings = { ...AUDIO_DEFAULTS };
     try { Object.assign(this.settings, JSON.parse(localStorage.getItem(KEY) || '{}')); } catch { /* ignore */ }
-    this.player = null;
+    this.tune = { ...ENGINE_TUNE_DEFAULTS };
+    try { Object.assign(this.tune, JSON.parse(localStorage.getItem(TUNE_KEY) || '{}')); } catch { /* ignore */ }
+    this.player = null; this.previewing = false;
+  }
+  setTune(key, value) { this.tune[key] = value; try { localStorage.setItem(TUNE_KEY, JSON.stringify(this.tune)); } catch { /* ignore */ } }
+  resetTune() { Object.assign(this.tune, ENGINE_TUNE_DEFAULTS); try { localStorage.removeItem(TUNE_KEY); } catch { /* ignore */ } }
+
+  /**
+   * Engine tab: play your engine at these revs (0..1) and throttle while the game is paused, or stop (revs null).
+   * config = your car's config; body = its body (for the parts that read it).
+   */
+  revPreview(revs, load, config, body) {
+    if (!this.ctx || !this.player) return;
+    const was = this.previewing; this.previewing = revs != null;
+    if (!this.previewing) { if (was) this.carBus.gain.setTargetAtTime(this.paused ? 0 : 1, this.ctx.currentTime, 0.05); return; }
+    if (!was) {
+      this.ctx.resume();
+      for (const v of this.voices.values()) v.out.gain.setTargetAtTime(0, this.ctx.currentTime, 0.03);   // the bots keep quiet
+      this.carBus.gain.setTargetAtTime(1, this.ctx.currentTime, 0.05);
+    }
+    const e = config.engine, idle = e.idleRPM || 1000;
+    const fake = { config, drivetrain: { engine: { rpm: idle + revs * (e.redlineRPM - idle), effectiveThrottle: load } }, wheels: [], speed: 0, telemetry: { impact: 0 }, body };
+    this.player.vehicle = fake; this.player.update(fake, null);
   }
   get muted() { return this.settings.muted; }
 
@@ -82,7 +116,7 @@ export class VehicleAudio {
   /** the game is paused (menu open): the cars fall silent, previews still play */
   setPaused(p) {
     if (!this.ctx || p === this.paused) return; this.paused = p;
-    this.carBus.gain.setTargetAtTime(p ? 0 : 1, this.ctx.currentTime, 0.05);
+    if (!this.previewing) this.carBus.gain.setTargetAtTime(p ? 0 : 1, this.ctx.currentTime, 0.05);
   }
 
   noise(voiceOut) {                                                                      // a looping noise source at a random offset
@@ -250,7 +284,9 @@ class CarVoice {
     }
     this._silent = false;
     const dop = (sp ? sp.doppler : 1) * this.detune;
-    if (!this.recorded && m.recording) { this.recorded = new RecordedEngine(ctx, m.recording, this.engGain); this.synthOut.gain.value = 0; }
+    const T = m.tune;
+    if (!this.recorded && m.recording) this.recorded = new RecordedEngine(ctx, m.recording, this.engGain);
+    this.synthOut.gain.setTargetAtTime(this.recorded && T.source === 'recording' ? 0 : 1, t, 0.03);
     const e = vehicle.drivetrain.engine, cyl = vehicle.config.engine.cylinders || 4, rpm = e.rpm, load = Math.max(0, e.effectiveThrottle ?? 0);
     const fire = (rpm / 60) * (cyl / 2) * dop, red = vehicle.config.engine.redlineRPM;
     const idle = vehicle.config.engine.idleRPM || 1000, revs = Math.max(0, Math.min(1, (rpm - idle) / (red - idle)));
@@ -261,12 +297,13 @@ class CarVoice {
     this.roarFilter.frequency.setTargetAtTime(220 + rpm * 0.13, t, k);
     this.roarGain.gain.setTargetAtTime(0.22 + load * 0.5 + revs * 0.15, t, k);
     this.engFilter.frequency.setTargetAtTime(Math.min(ctx.sampleRate * 0.45, 380 + rpm * 0.28 + load * 1900), t, k);
-    const top = 1 + 0.85 * Math.max(0, revs - 0.5) * 2;                              // makes up for the level lost at high revs
-    this.engGain.gain.setTargetAtTime((0.16 + load * 0.09 - Math.min(0.5, revs) * 0.08) * top * S.engine * (sp ? 0.85 : 1), t, k);
-    this.recorded?.update(revs, load, rpm, dop);
+    const top = 1 + 0.85 * T.revsBoost * Math.max(0, revs - 0.5) * 2;               // makes up for the level lost at high revs
+    const idleLevel = 1 + (T.idleVolume - 1) * Math.max(0, 1 - revs / 0.15);         // the Idle volume setting, faded out by 15% revs
+    this.engGain.gain.setTargetAtTime(Math.max(0, 0.16 + load * 0.09 * T.throttleBoost - Math.min(0.5, revs) * 0.08) * top * idleLevel * T.volume * S.engine * (sp ? 0.85 : 1), t, k);
+    this.recorded?.update(revs, load, rpm, dop, T);
     this.intakeFilter.frequency.setTargetAtTime((400 + rpm * 0.4) * dop, t, k);
-    this.intakeGain.gain.setTargetAtTime(load * 0.05 * (rpm / red) * S.engine, t, k);
-    if (this.turbo) { this.whine.frequency.setTargetAtTime((1400 + rpm * 0.95) * dop, t, k); this.whineGain.gain.setTargetAtTime(load * 0.014 * Math.min(1, rpm / (red * 0.6)) * S.engine, t, 0.08); }
+    this.intakeGain.gain.setTargetAtTime(load * 0.05 * (rpm / red) * S.engine * T.intake, t, k);
+    if (this.turbo) { this.whine.frequency.setTargetAtTime((1400 + rpm * 0.95) * dop, t, k); this.whineGain.gain.setTargetAtTime(load * 0.014 * Math.min(1, rpm / (red * 0.6)) * S.engine * T.turbo, t, 0.08); }
 
     // tyres and surfaces
     let squeal = 0, loose = 0, kerb = 0;

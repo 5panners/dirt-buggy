@@ -221,7 +221,7 @@ class App {
     else this.racePanel.update(dt, inp);
     const paused = !this.started || this.racePanel.isOpen;
     if (!paused && this.autoRes) this._adaptResolution(dt);
-    this.audio.setPaused(paused);
+    this.audio.setPaused(paused);                                         // (the Engine tab's Listen still plays)
     if (!paused) {
       if (inp.pressed.camera) { this.rig.next(); this.hud.toast(`Camera: ${this.rig.modeName}`, 1000); }
       if (inp.pressed.reset) this.resetToTrack();

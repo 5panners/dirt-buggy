@@ -3,13 +3,22 @@ import { RES_SCALES } from '../render/Graphics.js';
 
 export const MAX_BOTS = 10;
 const LAP_CHOICES = [1, 2, 3, 5, 8, 10, 15, 20];
-const TABS = [['race', 'Race'], ['graphics', 'Graphics']];
+const TABS = [['race', 'Race'], ['graphics', 'Graphics'], ['engine', 'Engine']];
+const LISTEN = ['Off', 'Idle', '25% revs', '50% revs', '75% revs', 'Redline', 'Rev up & down', 'Throttle blips'];
+
+/** what Listen plays: [revs 0..1, throttle 0..1] at time t (s) */
+function listenAt(mode, t) {
+  if (mode <= 5) return [[0, 0.25, 0.5, 0.75, 1][mode - 1], mode === 1 ? 0 : 1];
+  if (mode === 6) { const p = t % 4.5; return p < 3 ? [p / 3, 1] : [1 - (p - 3) / 1.5, 0]; }
+  const p = t % 1.6; return p < 0.18 ? [0.75 * p / 0.18, 1] : [0.75 * Math.exp(-(p - 0.18) * 3.5), 0];
+}
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
 /**
- * The Esc panel (or a controller's Start), in two tabs:
+ * The Esc panel (or a controller's Start), in three tabs:
  *  Race      how many bots (0-10), their difficulty and the number of laps, then start
  *  Graphics  time of day (fixed or running), sun and moon brightness, shadow distance, resolution scale
+ *  Engine    every setting of the engine sound, with Listen to hear it at set revs while the game is paused
  * Mouse, keyboard (arrows, Enter, Q/E for the tabs) or controller (d-pad or stick, A, LB/RB for the tabs).
  * The game is paused while it's open; graphics changes show straight away behind it.
  */
@@ -17,6 +26,14 @@ export class RacePanel {
   constructor(root, app) {
     this.root = root; this.app = app; this.isOpen = false; this.sel = 0; this.tab = 'race';
     const gfx = () => this.app.gfx;
+    this.listen = 0; this.listenT = 0;
+    const tune = () => app.audio.tune;
+    // an Engine tab slider: tune key, label, min, max, step, how to show it, optional heading above it
+    const knob = (key, label, min, max, stepSize, show, head) => ({
+      head, label, get: () => show(tune()[key]), bar: () => (tune()[key] - min) / (max - min),
+      step: (d) => app.audio.setTune(key, +clamp(Math.round((tune()[key] + d * stepSize) / stepSize) * stepSize, min, max).toFixed(4)),
+    });
+    const times = (v) => `${v.toFixed(2)}×`, pct = (v) => `${Math.round(v * 100)}%`, hz = (v) => (v >= 1000 ? `${(v / 1000).toFixed(v % 1000 ? 2 : 0)} kHz` : `${Math.round(v)} Hz`), db = (v) => `${v > 0 ? '+' : ''}${v} dB`;
     this.rows = {
       race: [
         { label: 'Bots', get: () => { const s = app.raceSettings; return s.bots === 0 ? 'None (time trial)' : String(s.bots); }, step: (d) => { const s = app.raceSettings; app.raceSettings = { ...s, bots: clamp(s.bots + d, 0, MAX_BOTS) }; }, bar: () => app.raceSettings.bots / MAX_BOTS },
@@ -34,6 +51,30 @@ export class RacePanel {
         { label: 'Shadow distance', get: () => `${gfx().s.shadowDist} m`, step: (d) => gfx().set('shadowDist', clamp(gfx().s.shadowDist + d * 5, 15, 150)), bar: () => (gfx().s.shadowDist - 15) / 135 },
         { label: 'Resolution', get: () => { const r = gfx().s.resScale; return r === 'auto' ? `Auto (${Math.round((app.pr / app.maxPR) * 100)}%)` : `${Math.round(r * 100)}%`; }, step: (d) => { const i = RES_SCALES.indexOf(gfx().s.resScale); gfx().set('resScale', RES_SCALES[clamp(i + d, 0, RES_SCALES.length - 1)]); } },
         { id: 'reset', button: true, label: () => 'Reset graphics', act: () => { gfx().reset(); this.render(); } },
+      ],
+      engine: [
+        { label: 'Listen', get: () => LISTEN[this.listen], step: (d) => { this.listen = (this.listen + d + LISTEN.length) % LISTEN.length; this.listenT = 0; } },
+        { label: 'Sound', get: () => (tune().source === 'recording' ? 'Recording' : 'Synth'), step: () => app.audio.setTune('source', tune().source === 'recording' ? 'synth' : 'recording') },
+        knob('pitchIdle', 'Idle pitch', 0.3, 3, 0.05, times, 'Pitch (recording speed)'),
+        knob('pitchMid', 'Half-revs pitch', 0.5, 6, 0.1, times),
+        knob('pitchTop', 'Redline pitch', 0.5, 8, 0.1, times),
+        knob('pitchCurve', 'Pitch curve', 0.4, 2.5, 0.1, (v) => (v === 1 ? 'Even' : v > 1 ? `Late ${v.toFixed(1)}` : `Early ${v.toFixed(1)}`)),
+        knob('volume', 'Volume', 0, 2.5, 0.05, pct, 'Level'),
+        knob('idleVolume', 'Idle volume', 0, 2.5, 0.05, pct),
+        knob('throttleBoost', 'Louder on throttle', 0, 4, 0.1, pct),
+        knob('revsBoost', 'Louder at high revs', 0, 3, 0.1, pct),
+        knob('brightIdle', 'Brightness', 300, 16000, 250, hz, 'Tone'),
+        knob('brightRevs', 'Brighter with revs', 0, 2, 0.05, (v) => `+${Math.round(v * 6800)} Hz`),
+        knob('brightThrottle', 'Brighter on throttle', 0, 12000, 250, (v) => `+${hz(v)}`),
+        knob('resonance', 'Resonance', 0.1, 8, 0.1, (v) => v.toFixed(1)),
+        knob('bass', 'Bass', -12, 12, 1, db),
+        knob('presence', 'Presence', -12, 12, 1, db),
+        knob('presenceHz', 'Presence at', 400, 8000, 100, hz),
+        knob('grit', 'Grit', 0, 1, 0.05, pct),
+        knob('slice', 'Slice length', 20, 300, 5, (v) => `${v} ms`, 'Texture (recording)'),
+        knob('intake', 'Intake hiss', 0, 3, 0.1, pct, 'Extras'),
+        knob('turbo', 'Turbo whine', 0, 3, 0.1, pct),
+        { id: 'reset', button: true, label: () => 'Reset engine sound', act: () => { app.audio.resetTune(); this.render(); } },
       ],
     };
     for (const list of Object.values(this.rows)) list.push({ id: 'close', button: true, label: () => 'Back to driving', act: () => this.close() });
@@ -68,6 +109,9 @@ export class RacePanel {
 
   /** controller: d-pad / left stick to move and change (with repeat), A to choose, B or Start to close, LB / RB for the tabs */
   update(dt, input) {
+    const listening = this.isOpen && this.tab === 'engine' && this.listen > 0;
+    if (listening) { this.listenT += dt; const [revs, load] = listenAt(this.listen, this.listenT); this.app.audio.revPreview(revs, load, this.app.vehicle.config, this.app.vehicle.body); }
+    else this.app.audio.revPreview(null);
     if (!this.isOpen) return;
     if (this.tab === 'graphics' && (this._t = (this._t || 0) + dt) > 0.5) { this._t = 0; this.render(); }   // the running clock and auto resolution move
     const pad = input.activePad(); if (!pad) return;
@@ -90,18 +134,20 @@ export class RacePanel {
     const race = app.race;
     const hint = this.tab === 'race'
       ? (race ? `Racing now: ${race.bots.length} bot${race.bots.length === 1 ? '' : 's'}, ${race.laps} laps. Changes apply when you start or restart.` : `Set up a race on ${app.world.map.name}. Every bot drives a Rascal with your setup; you start at the back.`)
+      : this.tab === 'engine' ? 'Set Listen to hear your engine while paused; every change is heard at once and kept in this browser.'
       : 'Changes show straight away and are kept in this browser. Resolution Auto lowers it when the frame rate drops.';
-    this.root.innerHTML = `<div class="rp">
+    this.root.innerHTML = `<div class="rp ${this.tab === 'engine' ? 'compact' : ''}">
       <div class="rp-tabs ${this.sel === 0 ? 'sel' : ''}" data-i="0">${TABS.map(([id, name]) => `<button class="tab ${id === this.tab ? 'on' : ''}" data-tab="${id}">${name}</button>`).join('')}</div>
       <p class="hint">${hint}</p>
       ${rows.map((r, k) => {
         const i = k + 1;
         if (r.button) return `<button class="rp-btn ${i === this.sel ? 'sel' : ''} ${r.id}" data-i="${i}">${r.label()}</button>`;
         const bar = r.bar ? `<div class="rp-bar ${r.sky ? 'sky' : ''}"><div style="width:${(clamp(r.bar(), 0, 1) * 100).toFixed(1)}%"></div></div>` : '';
-        return `<div class="rp-row ${i === this.sel ? 'sel' : ''}" data-i="${i}"><span class="l">${r.label}</span><button class="arr" data-i="${i}" data-d="-1">◀</button><b>${r.get()}${bar}</b><button class="arr" data-i="${i}" data-d="1">▶</button></div>`;
+        return `${r.head ? `<h3 class="rp-head">${r.head}</h3>` : ''}<div class="rp-row ${i === this.sel ? 'sel' : ''}" data-i="${i}"><span class="l">${r.label}</span><button class="arr" data-i="${i}" data-d="-1">◀</button><b>${r.get()}${bar}</b><button class="arr" data-i="${i}" data-d="1">▶</button></div>`;
       }).join('')}
       <p class="keys">↑↓ choose · ←→ change · Q / E or LB / RB: tabs · Enter / A select · Esc / B close</p>
     </div>`;
+    this.root.querySelector('.rp-row.sel, .rp-btn.sel')?.scrollIntoView({ block: 'nearest' });
     this.root.querySelectorAll('[data-tab]').forEach((el) => { el.onclick = (e) => { e.stopPropagation(); this.tab = el.dataset.tab; this.sel = 0; this.render(); }; });
     this.root.querySelectorAll('[data-i]').forEach((el) => {
       if (el.classList.contains('rp-tabs')) return;

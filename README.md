@@ -66,6 +66,12 @@ Gamepads work too (same default mapping as the Vehicle Sim).
 its firing pulses and plays overlapping slices from random places in it, sped up to follow the revs (as recorded at
 idle, about 4.5× at the redline), so nothing loops. A synth engine plays until the file has loaded, or if it can't.
 
+Every part of it can be tuned on the **Engine** tab of the Esc panel: recording or synth, pitch at idle / half revs /
+redline and how it climbs, volume (overall, idle, on throttle, at high revs), tone (brightness, resonance, bass,
+presence, grit), slice length, intake hiss and turbo whine. **Listen** plays your engine at set revs, a rev sweep or
+throttle blips while the game is paused. Settings are kept in the browser (`dirtBuggy.engineTune`); the defaults are
+`ENGINE_TUNE_DEFAULTS` in `src/audio/VehicleAudio.js`.
+
 ## Where it comes from
 
 The physics and the buggy are copied from the Vehicle Sim (`../Vehicle Sim`), not linked, so this app stands alone:
