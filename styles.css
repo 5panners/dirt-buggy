@@ -112,6 +112,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1a120c; col
 /* fps counter, top right */
 .fps { position: absolute; top: 12px; right: 14px; padding: 3px 9px; font: 600 14px ui-monospace, Menlo, monospace; background: var(--panel); border-radius: 4px; }
 .fps.low { color: #ff6b5e; }
+.build { position: absolute; top: 42px; right: 14px; padding: 2px 8px; font: 600 11px ui-monospace, Menlo, monospace; color: rgba(255,255,255,0.7); background: var(--panel); border-radius: 4px; pointer-events: none; }
 .jump .j-title { font-size: 20px; font-weight: 800; letter-spacing: 3px; color: #ffc20e; }
 .jump .j-len b { font-size: 52px; font-style: italic; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
 .jump .j-len span { font-size: 22px; margin-left: 4px; opacity: 0.7; }

@@ -1,4 +1,5 @@
 import { LapTimer } from '../game/LapTimer.js';
+import { BUILD } from '../version.js';
 
 /** Speed, gear and revs bottom right, lap times top left, toasts in the middle, a help card on H. */
 export class Hud {
@@ -26,6 +27,7 @@ export class Hud {
         <div class="jump" id="hJump"><div class="j-title" id="hJTitle">JUMP</div><div class="j-len"><b id="hJLen">0.0</b><span>m</span></div><div class="j-stats" id="hJStats"></div></div>
       </div>
       <div class="fps" id="hFps">-- fps</div>
+      <div class="build">build ${BUILD}</div>
       <div class="race" id="hRace"></div>
       <div class="tower" id="hTower"></div>
       <div class="lights" id="hLights"><i></i><i></i><i></i><i></i><i></i></div>
