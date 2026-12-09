@@ -743,14 +743,20 @@ export class CarView {
     const mats = this.brakeMat && [this.brakeMat]; if (!mats) return;
     this.group.updateMatrixWorld(true);
     const W = this.vehicle.config.body.dimensions.width, inv = new THREE.Matrix4().copy(this.group.matrixWorld).invert();
-    const glow = new THREE.Group(), box = new THREE.Box3(), c = new THREE.Vector3();
+    const glow = new THREE.Group(), v = new THREE.Vector3(), m = new THREE.Matrix4();
     this.group.traverse((o) => {
       if (!o.isMesh || o.material !== this.brakeMat) return;
-      box.setFromObject(o).applyMatrix4(inv);
-      const wide = box.max.x - box.min.x > W * 0.5;                   // one bar across the tail: a halo at each end
-      for (const x of wide ? [box.min.x + 0.15, box.max.x - 0.15] : [(box.min.x + box.max.x) / 2]) {
-        box.getCenter(c);
-        const s = new THREE.Sprite(glowMaterial()); s.position.set(x, c.y, box.min.z - 0.1);
+      // the lamps may be merged into one mesh: find the real lamp units from the vertices (one cluster per side of the car)
+      m.multiplyMatrices(inv, o.matrixWorld);
+      const pos = o.geometry.attributes.position, sides = [null, null];   // [left (x<0), right (x>0)] bounding boxes
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i).applyMatrix4(m);
+        const k = v.x < 0 ? 0 : 1, bb = sides[k] || (sides[k] = { x0: 1e9, x1: -1e9, y0: 1e9, y1: -1e9, z0: 1e9 });
+        bb.x0 = Math.min(bb.x0, v.x); bb.x1 = Math.max(bb.x1, v.x); bb.y0 = Math.min(bb.y0, v.y); bb.y1 = Math.max(bb.y1, v.y); bb.z0 = Math.min(bb.z0, v.z);
+      }
+      for (const bb of sides) {
+        if (!bb) continue;
+        const s = new THREE.Sprite(glowMaterial()); s.position.set((bb.x0 + bb.x1) / 2, (bb.y0 + bb.y1) / 2, bb.z0 - 0.08);
         s.scale.setScalar(Math.max(0.9, W * 0.65)); s.renderOrder = 4; glow.add(s);
       }
     });
