@@ -334,7 +334,13 @@ export class TrackView {
       const s = w.track[Math.round((k + 0.5) * M / 8) % M], off = s.w / 2 + w.map.outerWall + 10;
       const x = s.x + s.rx * off, z = s.z + s.rz * off, y = w.heightAt(x, z);
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.4, 26, 8), steel); pole.position.set(x, y + 13, z); pole.castShadow = true;
-      const head = new THREE.Mesh(new THREE.BoxGeometry(4, 2, 0.6), lamp); head.position.set(x, y + 26, z); head.lookAt(s.x, y + 10, s.z);
+      // a floodlight: a dark housing with the lit lens on its front, canted steeply down at the track (no roll)
+      const head = new THREE.Group(); head.position.set(x, y + 26, z);
+      head.rotation.order = 'YXZ'; head.rotation.y = Math.atan2(s.x - x, s.z - z); head.rotation.x = 1.05;
+      const lens = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.8, 0.2), lamp); lens.position.z = 0.15;
+      const housing = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.2, 0.9), steel); housing.position.z = -0.4;
+      const visor = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.12, 0.7), steel); visor.position.set(0, 1.15, 0.2);
+      head.add(housing, lens, visor);
       this.scene.add(pole, head);
     }
     // trees round the outside, beyond the fence; a few in the infield
