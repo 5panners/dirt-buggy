@@ -229,7 +229,12 @@ export class TrackView {
     const roof = new THREE.Mesh(new THREE.BoxGeometry(15, 0.3, len + 4), new THREE.MeshStandardMaterial({ color: 0xdedede, roughness: 0.6, metalness: 0.2 }));
     roof.position.set(-5.5, 10.5, 0); roof.castShadow = true; g.add(roof);
     for (let z = -len / 2; z <= len / 2; z += 20) { const col = new THREE.Mesh(new THREE.BoxGeometry(0.4, 10.5, 0.4), concrete); col.position.set(-11.5, 5.25, z); col.castShadow = true; g.add(col); }
-    g.position.set(sx, w.heightAt(sx, sz) - 0.2, sz); g.rotation.y = Math.atan2(-dirz, dirx);
+    const yaw = Math.atan2(-dirz, dirx), zx = Math.sin(yaw), zz = Math.cos(yaw);   // the stand's long axis in the world
+    // on a hillside the stand follows the slope along its length (pitched, not level), with a deep footing so no end hangs in the air
+    const hA = w.heightAt(sx + zx * len / 2, sz + zz * len / 2, false), hB = w.heightAt(sx - zx * len / 2, sz - zz * len / 2, false);
+    g.rotation.order = 'YXZ'; g.rotation.y = yaw; g.rotation.x = -Math.atan2(hA - hB, len);
+    g.position.set(sx, w.heightAt(sx, sz, false) - 0.2, sz);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(13, 4, len), concrete); foot.position.set(-5.5, -2.1, 0); foot.receiveShadow = true; g.add(foot);
     this.scene.add(g);
   }
 
