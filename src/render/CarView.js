@@ -33,7 +33,7 @@ export class CarView {
 
   build(vehicle) {
     const cfg = vehicle.config, b = cfg.body, { width: W, height: H, length: L } = b.dimensions;
-    this.group.clear();
+    this.group.clear(); this.glow = null; this._glowDirty = true;
     this.vehicle = vehicle;
     this.blob.scale.set(W * 1.3, L * 1.15, 1);
     this.pool.scale.set(14, 38, 1);
@@ -236,7 +236,7 @@ export class CarView {
     }
 
     this.group.remove(procBody);
-    this.group.add(root);
+    this.group.add(root); this._glowDirty = true;
     this.steerWheel = null; this.rearAxle = null;
   }
 
@@ -736,6 +736,27 @@ export class CarView {
     }
   }
 
+  /** a soft red halo on each brake lamp (there is no bloom pass): additive sprites just behind the lamps, brightened by braking */
+  _buildGlow() {
+    this._glowDirty = false;
+    if (this.glow) { this.glow.removeFromParent(); this.glow = null; }
+    const mats = this.brakeMat && [this.brakeMat]; if (!mats) return;
+    this.group.updateMatrixWorld(true);
+    const W = this.vehicle.config.body.dimensions.width, inv = new THREE.Matrix4().copy(this.group.matrixWorld).invert();
+    const glow = new THREE.Group(), box = new THREE.Box3(), c = new THREE.Vector3();
+    this.group.traverse((o) => {
+      if (!o.isMesh || o.material !== this.brakeMat) return;
+      box.setFromObject(o).applyMatrix4(inv);
+      const wide = box.max.x - box.min.x > W * 0.5;                   // one bar across the tail: a halo at each end
+      for (const x of wide ? [box.min.x + 0.15, box.max.x - 0.15] : [(box.min.x + box.max.x) / 2]) {
+        box.getCenter(c);
+        const s = new THREE.Sprite(glowMaterial()); s.position.set(x, c.y, box.min.z - 0.1);
+        s.scale.setScalar(Math.max(0.9, W * 0.65)); s.renderOrder = 4; glow.add(s);
+      }
+    });
+    if (glow.children.length) { this.glow = glow; this.group.add(glow); }
+  }
+
   update(vehicle, brake) {
     const b = vehicle.body;
     this.group.position.set(b.position.x, b.position.y, b.position.z);
@@ -777,7 +798,14 @@ export class CarView {
       g.rotation.z = -cam * Math.sign(w.mount.x);
       g.userData.spin.rotation.x = w.rotation;
     });
-    this.brakeMat.emissiveIntensity = brake > 0.05 ? 2.5 : 0.25;
+    this.brakeMat.emissiveIntensity = brake > 0.05 ? 3.5 : 0.25;
+    if (this._glowDirty && this.group.children.length) this._buildGlow();
+    if (this.glow) {
+      const want = brake > 0.05 ? 1 : 0.12 * lighting.dark;            // a faint tail-lamp glow at night, a blaze on the brakes
+      this._glowK = (this._glowK ?? 0) + (want - (this._glowK ?? 0)) * 0.4;
+      for (const s of this.glow.children) s.material.opacity = this._glowK;
+      this.glow.visible = this._glowK > 0.01;
+    }
     if (this.steerWheel) this.steerWheel.rotation.z = vehicle.steerAngle * 2.2; // + = clockwise for the driver
     if (this.rearAxle) this.rearAxle.rotation.x = vehicle.wheels[2].rotation;
     // exposed suspension (buggy): each arm and coil-over stretches from its mount on the frame to the moving hub
@@ -824,6 +852,18 @@ function poolTexture() {
   const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace; return tex;
 }
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+let _glowTex = null;
+function glowMaterial() {
+  if (!_glowTex) {
+    const c = document.createElement('canvas'); c.width = c.height = 128;
+    const g = c.getContext('2d'), grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    grad.addColorStop(0, 'rgba(255,235,220,1)'); grad.addColorStop(0.12, 'rgba(255,60,40,0.95)'); grad.addColorStop(0.4, 'rgba(255,0,0,0.35)'); grad.addColorStop(1, 'rgba(255,0,0,0)');
+    g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
+    _glowTex = new THREE.CanvasTexture(c); _glowTex.colorSpace = THREE.SRGBColorSpace;
+  }
+  return new THREE.SpriteMaterial({ map: _glowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false, opacity: 0 });
+}
 
 function blobTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 128;
