@@ -804,11 +804,15 @@ export class CarView {
       g.rotation.z = -cam * Math.sign(w.mount.x);
       g.userData.spin.rotation.x = w.rotation;
     });
-    this.brakeMat.emissiveIntensity = brake > 0.05 ? 3.5 : 0.25;
+    // filter the brake input so a bot tapping the pedal doesn't make the lamps flicker: on at once, but held on for 0.3 s after the last press
+    const nowT = performance.now() / 1000;
+    if (brake > 0.05) this._brakeUntil = nowT + 0.3;
+    const lit = nowT < (this._brakeUntil ?? 0);
+    this.brakeMat.emissiveIntensity = lit ? 3.5 : 0.25;
     if (this._glowDirty && this.group.children.length) this._buildGlow();
     if (this.glow) {
-      const want = brake > 0.05 ? 1 : 0.12 * lighting.dark;            // a faint tail-lamp glow at night, a blaze on the brakes
-      this._glowK = (this._glowK ?? 0) + (want - (this._glowK ?? 0)) * 0.4;
+      const want = lit ? 1 : 0.12 * lighting.dark;            // a faint tail-lamp glow at night, a blaze on the brakes
+      this._glowK = (this._glowK ?? 0) + (want - (this._glowK ?? 0)) * (want > this._glowK ? 0.5 : 0.12);   // quick to light, slow to fade
       for (const s of this.glow.children) s.material.opacity = this._glowK;
       this.glow.visible = this._glowK > 0.01;
     }
