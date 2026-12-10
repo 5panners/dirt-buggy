@@ -1,4 +1,4 @@
-"""Lancia Delta HF Integrale Evoluzione rally car for Dirt Buggy -> assets/models/delta.glb
+"""The Corvo Rally 4x4, Dirt Buggy's 90s-style four-wheel-drive rally hatchback, -> assets/models/delta.glb
 
   /Applications/Blender.app/Contents/MacOS/Blender -b --factory-startup -P tools/delta/build_delta.py
 
@@ -187,9 +187,9 @@ u = uvD('fog', 4); B.poly(HL, [(.352, .685, pf-.012), (.304, .685, pf-.012), (.3
 B.box(TR, (.11, .846, pf+.004), (.13, .012, .02), .002, col=BLK)
 B.box(TR, (0, .608, -1.812), (.158, .062, .014), .005, col=BLK, mirror=False); B.box(TR, (0, .603, -1.8195), (.118, .030, .006), .003, col=GREY, mirror=False); B.lathe(ME, [(.007, 0), (.007, .004), (0, .005)], (-.048, .608, -1.822), BACK, 8, col=CHR, mirror=False)
 def decal(name, pts, off=.0015, m=DE): u = uvD(name, 1); B.poly(m, pts, [(0, 1, 2, 3)], uv=[[u(0, 0), u(1, 0), u(1, 1), u(0, 1)]], mirror=False); return pts
-for nme, x0, x1 in (('delta', .622, .492), ('integrale', -.418, -.612)): z = -1.8125; decal(nme, [(x0, .586, z), (x1, .586, z), (x1, .634, z), (x0, .634, z)]); B.box(TR, ((x0+x1)/2, .610, z+.0025), (abs(x0-x1)+.002, .050, .004), col=(.01, .008, .12), mirror=False)
+for nme, x0, x1 in (('badgeL', .622, .492), ('badgeR', -.418, -.612)): z = -1.8125; decal(nme, [(x0, .586, z), (x1, .586, z), (x1, .634, z), (x0, .634, z)]); B.box(TR, ((x0+x1)/2, .610, z+.0025), (abs(x0-x1)+.002, .050, .004), col=(.12, .004, .005), mirror=False)
 a = hatch(-1.722, 0); d = norm(sub(hatch(-1.70, 0), hatch(-1.74, 0))); n = dn(hatch, -1.72, .01, UP); o = add(a, mul((0, n[1], n[2]), .002))
-decal('shield', [add(o, add((.023, 0, 0), mul(d, -.027))), add(o, add((-.023, 0, 0), mul(d, -.027))), add(o, add((-.023, 0, 0), mul(d, .027))), add(o, add((.023, 0, 0), mul(d, .027)))])
+decal('crest', [add(o, add((.023, 0, 0), mul(d, -.027))), add(o, add((-.023, 0, 0), mul(d, -.027))), add(o, add((-.023, 0, 0), mul(d, .027))), add(o, add((.023, 0, 0), mul(d, .027)))])
 
 # ================================================================ glass and its frames
 WG = (1, 1, 1)
@@ -327,8 +327,8 @@ on_side(TR, [(.818, .562), (.836, .562), (.842, .590), (.842, .664), (.824, .668
 n = dn(side, .916, .752, (1, 0, 0)); B.lathe(TR, [(.019, -.002), (.019, .006), (.0, .006)], side(.916, .752), n, 12, col=BLK); B.lathe(TR, [(.016, .006), (.0135, .018), (0, .021)], side(.916, .752), n, 12, col=AMB)
 n = dn(side, -1.552, .796, (1, 0, 0)); B.lathe(TR, [(.043, -.004), (.043, .005), (.038, .008), (.030, .0075), (.027, .011), (0, .012)], side(-1.552, .796), n, 22, col=(.03, .03, .032), mirror=False)
 for i in range(8): a = i*math.pi/4; B.lathe(ME, [(.0032, .007), (0, .0105)], add(side(-1.552, .796), (0, .0345*math.cos(a), .0345*math.sin(a))), n, 5, col=STEEL, mirror=False)
-for f in (-.262,):                                     # pillar shields
-    for sg in (1, -1): p = gside(f, .902); u = uvD('shield'); q = [(sg*(p[0]+.0065), .884, f-.017*sg), (sg*(p[0]+.0065), .884, f+.017*sg), (sg*(p[0]-.010), .924, f+.017*sg), (sg*(p[0]-.010), .924, f-.017*sg)]; B.poly(DE, q, [(0, 1, 2, 3)], uv=[[u(1, 0), u(0, 0), u(0, 1), u(1, 1)]], mirror=False, flip=dot(cross(sub(q[1], q[0]), sub(q[3], q[0])), (sg, 0, 0)) < 0)
+for f in (-.262,):                                     # pillar badges
+    for sg in (1, -1): p = gside(f, .902); u = uvD('crest'); q = [(sg*(p[0]+.0065), .884, f-.017*sg), (sg*(p[0]+.0065), .884, f+.017*sg), (sg*(p[0]-.010), .924, f+.017*sg), (sg*(p[0]-.010), .924, f-.017*sg)]; B.poly(DE, q, [(0, 1, 2, 3)], uv=[[u(1, 0), u(0, 0), u(0, 1), u(1, 1)]], mirror=False, flip=dot(cross(sub(q[1], q[0]), sub(q[3], q[0])), (sg, 0, 0)) < 0)
 # door mirrors
 mr = []
 for x, f0, f1, h0, h1 in ((.735, .600, .742, .870, .925), (.775, .600, .735, .862, .948), (.860, .590, .690, .858, .960), (.888, .588, .655, .864, .954), (.896, .590, .628, .880, .938)): c = .018; mr.append([(x, h0+c, f1), (x, h1-c*1.6, f1-.012), (x, h1, f1-.045 if f1-f0 > .06 else f1-.018), (x, h1, f0+.008), (x, h1-c*.5, f0), (x, h0+c*.5, f0), (x, h0, f0+.008), (x, h0, f1-.03 if f1-f0 > .06 else f1-.014)])
@@ -339,7 +339,7 @@ for f, x0, x1, h0, h1, lean, rear in ((AX-.435, .60, .885, .085, .40, -.030, Fal
     c = .03; q = [(x0, h0+c), (x0+c, h0), (x1-c, h0), (x1, h0+c), (x1, lerp(h0, h1, .50)), (x1-.07, h1), (x0, h1)]; fz_ = lambda h: f+lean*(1-(h-h0)/(h1-h0)); fr_ = [(x, h, fz_(h)+.004) for x, h in q]; bk = [(x, h, fz_(h)-.004) for x, h in q]
     B.loft(TR, [fr_, bk], True, True, col=(.020, .020, .021), angle=30)
     if rear or True:
-        u = uvD('sprinter', 2)
+        u = uvD('flap', 2)
         for sg in (1, -1): a, b = (x0+.03, x1-.03); a, b = (b, a) if sg > 0 else (-a, -b); w = lambda h: fz_(h)-.0052; hh = h0+.025; ht = abs(b-a)*.25; B.poly(DE, [(a, hh, w(hh)), (b, hh, w(hh)), (b, hh+ht, w(hh+ht)), (a, hh+ht, w(hh+ht))], [(0, 1, 2, 3)], uv=[[u(0, 0), u(1, 0), u(1, 1), u(0, 1)]], mirror=False, flip=False)
 # roof spoiler: cambered blade, end plates, stays, lettering on both faces
 blade = [(-1.010, 1.314), (-1.055, 1.332), (-1.130, 1.357), (-1.215, 1.384), (-1.296, 1.412), (-1.301, 1.405), (-1.282, 1.372), (-1.248, 1.322), (-1.160, 1.309), (-1.050, 1.304)]

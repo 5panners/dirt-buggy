@@ -119,8 +119,9 @@ PRESETS.push(makeVehicle({
 const TIRE_RALLY = { ...TIRE_KNOBBLY, peakFrictionX: 1.16, peakFrictionY: 1.10, peakSlipRatio: 0.11, peakSlipAngle: 8, loadSensitivity: 0.09, nominalLoad: 2900, relaxationLengthY: 0.32, rollingResistance: 0.015, looseDrag: 0.45, surfaceGrip: { Gravel: 1.4, Dirt: 1.4, Grass: 1.6, Sand: 1.35, Snow: 1.25 } };
 
 PRESETS.push(makeVehicle({
-  id: 'delta', short: 'Delta', name: 'Lancia Delta HF Integrale', blurb: 'Turbocharged 4WD rally car. Heavier than the buggy, but it digs in and launches out of every corner.',
-  description: 'Four-wheel-drive Group A rally hatchback: 1,180 kg with driver, 2.0 turbo, about 330 hp, 6-speed, limited-slip differentials front, centre and rear, gravel suspension. No assists.',
+  id: 'delta',                        // its working title: kept so saved laps and tweaks still load
+  short: 'Corvo', name: 'Corvo Rally 4x4', blurb: 'Turbocharged 4WD rally car. Heavier than the buggy, but it digs in and launches out of every corner.',
+  description: 'Four-wheel-drive rally hatchback: 1,180 kg with driver, 2.0 turbo, about 330 hp, 6-speed, limited-slip differentials front, centre and rear, gravel suspension. No assists.',
   figures: { drive: '4WD', hp: 331, kg: 1180, sprint: 4.2, top: 194 },
   color: 0xe9ebee, accent: 0x1b3f8f, style: 'rally', raceNumber: '1',
   model: { url: 'assets/models/delta.glb', prefix: 'Delta_', brakeMaterial: 'Delta_Taillight', env: 0.6, headlight: 0.18, glowIn: 0.03, noShadow: 'Metal|Detail|Headlight|Taillight|Glass' },
