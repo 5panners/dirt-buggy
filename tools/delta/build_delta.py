@@ -169,7 +169,7 @@ lamp = [(LI(.574), .574), (TLN-.004, .574), (TLN-.004, .868), (LI(.868), .868)]
 plate = [(0, .672), (.372, .672), (.372, .858), (0, .858)]
 tp = [(0, BT), (TLN, BT)]+[(s, TT) for s in sv[::-1]]+[(0, .858), (.372, .858), (.372, .672), (0, .672)]
 B.drape(PA, tp, tail, lambda p: (p[0]**9, 0, -1), holes=[lamp], step=(.08, .06), edge=.06, uv=uT)
-B.wall(PA, [(0, .672), (.372, .672), (.372, .858), (0, .858)], tail, (0, 0, .026), closed=False, ctr=(0, .765), uv=plain); B.drape(PA, plate, lambda s, h: add(tail(s, h), (0, 0, .026)), BACK, step=(.4, .2), edge=.4, uv=plain)
+B.wall(PA, [(0, .672), (.372, .672), (.372, .858), (0, .858)], tail, (0, 0, .026), closed=False, ctr=(0, .765), uv=plain); B.drape(PA, plate, lambda s, h: add(tail(s, h), (0, 0, .026)), BACK, step=(.05, .04), edge=.05, uv=plain)
 
 # lamps: raised lens in three bands, dark surround
 def lens(s, h): p = tail(s, h); return p
@@ -181,9 +181,8 @@ for h0, h1, m in ((.576, .691, TL), (.692, .789, DE), (.790, .866, TL)):
     B.drape(m, q, lens, ro, step=(.035, .06), edge=.035, uv=U, off=.006); B.wall(m, q, lambda s, h: add(lens(s, h), mul(dn(lens, s, h, ro(lens(s, h))), .006)), lambda p: (0, 0, .008), inward=False, uv=U, step=.05)
 for s, h in ((.735, .858), (.685, .715), (.80, .715), (.735, .585)): B.lathe(TR, [(.0045, 0), (.0045, .0025), (0, .003)], add(tail(s, h), mul(dn(tail, s, h, ro(tail(s, h))), .006)), dn(tail, s, h, ro(tail(s, h))), 6, col=BLK)
 
-# number plate, its lamps, boot handle, badges
-u = uvD('plate', 2); pf = -1.792; B.poly(DE, [(.262, .700, pf), (-.262, .700, pf), (-.262, .814, pf), (.262, .814, pf)], [(0, 1, 2, 3)], uv=[[u(0, 0), u(1, 0), u(1, 1), u(0, 1)]], mirror=False, flip=False)
-B.box(PA, (0, .757, pf+.006), (.55, .135, .010), .004, uv=None, mirror=False); B.parts[PA].uv[-200:] = [PLAIN if uv == (0, 0) else uv for uv in B.parts[PA].uv[-200:]]
+# plate lamps (no plate), boot handle, badges
+pf = -1.792
 u = uvD('fog', 4); B.poly(HL, [(.352, .685, pf-.012), (.304, .685, pf-.012), (.304, .848, pf-.012), (.352, .848, pf-.012)], [(0, 1, 2, 3)], uv=[[u(0, 0), u(1, 0), u(1, 1), u(0, 1)]]); B.box(TR, (.328, .7665, pf-.003), (.054, .170, .016), .003, col=GREY)
 B.box(TR, (.11, .846, pf+.004), (.13, .012, .02), .002, col=BLK)
 B.box(TR, (0, .608, -1.812), (.158, .062, .014), .005, col=BLK, mirror=False); B.box(TR, (0, .603, -1.8195), (.118, .030, .006), .003, col=GREY, mirror=False); B.lathe(ME, [(.007, 0), (.007, .004), (0, .005)], (-.048, .608, -1.822), BACK, 8, col=CHR, mirror=False)
@@ -348,7 +347,7 @@ br = [[(x, h-.016*(abs(x)/.56)**2.5, f) for f, h in blade] for x in (0, .19, .37
 B.loft(PA, br, True, False, angle=50, uv=None); B.prism(PA, [(-1.000, 1.286), (-1.060, 1.318), (-1.130, 1.350), (-1.215, 1.376), (-1.304, 1.408), (-1.306, 1.358), (-1.262, 1.290), (-1.215, 1.252), (-1.165, 1.262), (-1.085, 1.270)], .556, .580, .006)
 B.prism(PA, [(-1.160, 1.212), (-1.300, 1.208), (-1.318, 1.150), (-1.295, 1.122)], .555, .572, .003); B.tube(TR, [(.562, 1.20, -1.225), (.566, 1.28, -1.228)], .012, 6, col=BLK)
 P = B.parts[PA]; P.uv = [PLAIN if t == (0, 0) else t for t in P.uv]
-u = uvD('martini', 2)
+u = uvD('wing', 2)
 for pts, rev in (((((-1.085, 1.3421)), ((-1.270, 1.4030))), True), (((-1.2985, 1.4005), (-1.252, 1.3280)), False)):
     xs_ = np.linspace(.47, -.47, 9); V, F, U = [], [], []; off = (0, .0025, 0) if rev else (0, -.0015, -.0035)
     for x in xs_:

@@ -133,9 +133,9 @@ def body_textures(lines):
 
 # ------------------------------------------------------------------ detail atlas (2048 x 2048)
 DW = 2048
-R = {'side': (0, 0, 2048, 256), 'tread': (0, 256, 2048, 512), 'lens': (0, 512, 512, 1024), 'mesh': (512, 512, 1024, 1024), 'plate': (1032, 516, 2040, 736), 'tail': (1032, 752, 1288, 1264),
+R = {'side': (0, 0, 2048, 256), 'tread': (0, 256, 2048, 512), 'lens': (0, 512, 512, 1024), 'mesh': (512, 512, 1024, 1024), 'tail': (1032, 752, 1288, 1264),
      'delta': (1300, 752, 1556, 848), 'integrale': (1570, 752, 1986, 848), 'shield': (1300, 860, 1428, 1004), 'sprinter': (1440, 860, 2000, 1000), 'sticker': (1300, 1016, 1556, 1096), 'sticker2': (1570, 1016, 1826, 1096),
-     'martini': (8, 1290, 1800, 1480), 'fan': (0, 1500, 512, 2012), 'gauge': (524, 1500, 1036, 1700), 'fog': (1050, 1500, 1306, 1756), 'glassband': (1320, 1500, 1800, 1560), 'white': (1900, 1900, 2040, 2040), 'heat': (1320, 1570, 1832, 1900)}
+     'wing': (8, 1290, 1800, 1480), 'fan': (0, 1500, 512, 2012), 'gauge': (524, 1500, 1036, 1700), 'fog': (1050, 1500, 1306, 1756), 'glassband': (1320, 1500, 1800, 1560), 'white': (1900, 1900, 2040, 2040), 'heat': (1320, 1570, 1832, 1900)}
 def uvD(name, inset=0.0):
     """unit square (u right, v up) of an atlas rectangle -> uv"""
     x0, y0, x1, y1 = R[name]; return lambda u, v: ((x0+inset+(x1-x0-2*inset)*u)/DW, (y1-inset-(y1-y0-2*inset)*v)/DW)
@@ -149,10 +149,8 @@ def detail_textures():
     W = (.93, .93, .92)
     for k in (0, 1):
         o = k*1024
-        text(c, 'TOYO', 'Arial Black.ttf', o+110, 70, o+440, 192, rgb=W, rough=.7, addh=1.2); text(c, 'PROXES', 'Arial Black.ttf', o+640, 70, o+900, 192, rgb=W, rough=.7, addh=1.2) if False else None
-        text(c, 'PROXES', 'Arial Black.ttf', o+600, 84, o+900, 184, rgb=W, rough=.7, addh=1.2)
-        c.rect(o+26, 74, o+86, 190, 6, rgb=(.80, .06, .05), rough=.7); c.line([(o+452, 64), (o+584, 64)], 12, 2, rgb=W, rough=.7)
-        text(c, 'R', 'Arial Black.ttf', o+930, 84, o+974, 150, rgb=(.85, .09, .06), rough=.7); text(c, 'R', 'Arial Black.ttf', o+962, 112, o+1006, 180, rgb=(.95, .78, .05), rough=.7)
+        text(c, 'DIRT BUGGY', 'Arial Black.ttf', o+150, 74, o+870, 190, rgb=W, rough=.7, addh=1.2)
+        c.rect(o+42, 74, o+92, 190, 6, rgb=(.80, .06, .05), rough=.7); c.rect(o+928, 74, o+978, 190, 6, rgb=(.95, .70, .04), rough=.7)
     # --- tread: directional gravel blocks, grooves cut deep, dust in them
     for i in range(64):
         x = i*32
@@ -170,10 +168,6 @@ def detail_textures():
     # --- wire mesh
     x0, y0, x1, y1 = R['mesh']; c.rect(x0, y0, x1, y1, rgb=(.02, .02, .021), hgt=-6, rough=.9)
     for i in range(0, 513, 16): c.line([(x0+i, y0), (x0+i, y1)], 5, 2, rgb=(.15, .15, .155), hgt=0, rough=.5); c.line([(x0, y0+i), (x1, y0+i)], 5, 2, rgb=(.15, .15, .155), hgt=1, rough=.5)
-    # --- number plate
-    x0, y0, x1, y1 = R['plate']; c.rect(x0, y0, x1, y1, 0, rgb=(.90, .90, .88), rough=.35); c.line([(x0+8, y0+8), (x1-8, y0+8), (x1-8, y1-8), (x0+8, y1-8), (x0+8, y0+8)], 4, 2, rgb=(.6, .6, .6))
-    text(c, 'H68 EAF', 'DIN Alternate Bold.ttf', x0+120, y0+34, x1-120, y0+164, rgb=(.02, .02, .02)); text(c, 'I love speed', 'Arial.ttf', x0+400, y0+178, x1-400, y0+204, rgb=(.05, .05, .05))
-    for x in (x0+60, x1-60): c.disc(x, y0+110, 9, rgb=(.05, .05, .05), addh=3)
     # --- rear lamp lens: red over amber over red, with the moulded grid
     x0, y0, x1, y1 = R['tail']; H = y1-y0
     c.rect(x0, y0, x1, y1, rgb=(.50, .012, .016), rough=.10); c.rect(x0, y0+H*.265, x1, y0+H*.60, rgb=(.93, .27, .02), rough=.10)
@@ -181,14 +175,14 @@ def detail_textures():
     for i in range(0, 513, 8): c.line([(x0, y0+i), (x1, y0+i)], 1.6, 1.4, rgb=(.22, .02, .02), addh=-1.4)
     for k in (.265, .60): c.line([(x0, y0+H*k), (x1, y0+H*k)], 5, 2, rgb=(.07, .01, .01), hgt=-4)
     # --- badges, stickers, lettering (alpha outside)
-    for k in ('martini', 'sprinter', 'shield', 'sticker2'): c.rect(*R[k], a=0)
+    for k in ('wing', 'sprinter', 'shield', 'sticker2'): c.rect(*R[k], a=0)
     for k, t in (('delta', 'delta'), ('integrale', 'integrale')):
         x0, y0, x1, y1 = R[k]; c.rect(x0, y0, x1, y1, rgb=(.05, .04, .48), rough=.3); text(c, t, 'Arial Bold Italic.ttf', x0+22, y0+16, x1-22, y1-(14 if k == 'delta' else 10), rgb=(.83, .64, .12), addh=3)
     x0, y0, x1, y1 = R['shield']; cx = (x0+x1)/2
     c.tris([[(x0+6, y0+6), (x1-6, y0+6), (x1-10, y0+86)], [(x0+6, y0+6), (x1-10, y0+86), (x0+10, y0+86)], [(x0+10, y0+86), (x1-10, y0+86), (cx, y1-4)]], rgb=(.75, .78, .84), a=1)
     c.tris([[(x0+16, y0+14), (x1-16, y0+14), (x1-20, y0+82)], [(x0+16, y0+14), (x1-20, y0+82), (x0+20, y0+82)], [(x0+20, y0+82), (x1-20, y0+82), (cx, y1-18)]], rgb=(.03, .13, .45), a=1)
     c.disc(cx, y0+56, 36, r0=27, rgb=(.82, .85, .9), a=1); c.rect(x0+14, y0+44, x1-14, y0+68, 3, rgb=(.82, .85, .9), a=1); text(c, 'LANCIA', 'Arial Bold.ttf', x0+20, y0+48, x1-20, y0+64, rgb=(.03, .1, .4))
-    x0, y0, x1, y1 = R['martini']; c.rgb[y0:y1, x0:x1] = (.03, .03, .035); text(c, 'MARTINI RACING', 'Arial Black.ttf', x0+20, y0+24, x1-20, y1-24, rgb=(.03, .03, .035), a=1)
+    x0, y0, x1, y1 = R['wing']; c.rgb[y0:y1, x0:x1] = (.03, .03, .035); text(c, 'DIRT BUGGY', 'Arial Black.ttf', x0+230, y0+24, x1-230, y1-24, rgb=(.03, .03, .035), a=1)
     x0, y0, x1, y1 = R['sprinter']; c.rgb[y0:y1, x0:x1] = (.30, .30, .31); text(c, 'SPRINTER', 'Arial Narrow Bold.ttf', x0+44, y0+34, x1-44, y1-34, rgb=(.34, .34, .35), a=1); c.line([(x0+12, y0+12), (x1-12, y0+12), (x1-12, y1-12), (x0+12, y1-12), (x0+12, y0+12)], 8, 2, rgb=(.30, .30, .31), a=1)
     x0, y0, x1, y1 = R['sticker']; c.rect(x0, y0, x1, y1, rgb=(.88, .88, .86)); c.rect(x0+6, y0+6, x1-6, y1-6, rgb=(.18, .18, .2)); text(c, 'INTEGRALE', 'Arial Bold Italic.ttf', x0+16, y0+24, x0+160, y0+54, rgb=(.9, .9, .9)); text(c, '75', 'Arial Black.ttf', x0+172, y0+16, x1-16, y1-16, rgb=(.9, .9, .9))
     x0, y0, x1, y1 = R['sticker2']; c.disc(x0+42, y0+40, 30, rgb=(.8, .07, .07), a=1); c.line([(x0+84, y0+28), (x1-16, y0+28)], 14, 2, rgb=(.75, .12, .12), a=1); c.line([(x0+84, y0+54), (x1-50, y0+54)], 12, 2, rgb=(.75, .12, .12), a=1)
