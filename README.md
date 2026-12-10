@@ -71,7 +71,9 @@ Gamepads work too (same default mapping as the Vehicle Sim).
 The Esc panel's **Bot AI** tab edits each difficulty level (Rookie, Club, Pro, Alien): pace, braking, inconsistency,
 mistake chance and size, drift chance and start reaction. Changes apply at once, even mid-race, and are kept in the
 browser. It also sets **engine failures** (the chance that each bot's engine blows once in a race, 5% by default) and
-**oil spills** (the share of failures that drop oil). A blown engine pours blue smoke and goes silent; with oil, it leaves
+**oil spills** (the share of failures that drop oil), **engine fires** (the share that catch fire, 25% by default) and
+how long a fire burns (2 minutes by default): flames at the engine, a column of black smoke and orange firelight, all
+dying down over that time. A blown engine pours blue smoke and goes silent; with oil, it leaves
 a trail of slippery stains on the road (the Oil surface) for the rest of the race; the car coasts onto the verge and
 parks there, and shows as OUT in the tower and DNF in the results. `FAIL=0.5 OIL=1 node tools/race-test.mjs 2 gp` checks
 where the failed cars end up.

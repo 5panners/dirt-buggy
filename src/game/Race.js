@@ -20,12 +20,13 @@ const hex = (c) => '#' + c.toString(16).padStart(6, '0');
  *
  * Engine failures: each bot's engine may blow once in a race (chance `failures`), somewhere between 10% and 90% of the
  * distance. It goes in a cloud of blue smoke (the renderer draws it from `failed`), sometimes drops oil (chance `oil`)
- * on the road behind it, and coasts onto the verge, where it stays for the rest of the race.
+ * on the road behind it, and coasts onto the verge, where it stays for the rest of the race. Some (chance `fire`) catch
+ * fire: flames and black smoke that die down over `fireTime` seconds (failed.fire: { t, dur }).
  */
 export class Race {
-  constructor(world, player, { bots = 10, skill = 2, laps = 5, slot = null, makeView = null, cars = [], configFor = vehicleById, failures = 0, oil = 0.5 } = {}) {
+  constructor(world, player, { bots = 10, skill = 2, laps = 5, slot = null, makeView = null, cars = [], configFor = vehicleById, failures = 0, oil = 0.5, fire = 0.25, fireTime = 120 } = {}) {
     this.world = world; this.player = { name: 'You', color: '#ffc20e', isPlayer: true, vehicle: player, lap: new LapTimer(world) };
-    this.settings = { bots, skill, laps, failures, oil };
+    this.settings = { bots, skill, laps, failures, oil, fire, fireTime };
     this.solo = bots === 0;                                  // no bots: a timed run over the laps
     this.laps = laps; this.M = world.track.length;
     const n = Math.min(bots, BOTS.length) + 1;
@@ -140,7 +141,8 @@ export class Race {
     const room = (side) => { let r = 0; for (; r < 6; r += 0.5) { const o = hw + r + 1.2; if (w.wallDistance(s.x + s.rx * o * side, s.z + s.rz * o * side) < 1.3) break; } return r; };
     const mine = Math.sign(d.lateral(p, i)) || 1, rm = room(mine), ro = room(-mine);
     const side = rm >= 2 || rm >= ro ? mine : -mine, r = Math.max(rm, ro) === rm && side === mine ? rm : ro;
-    b.failed = { t: 0, side, out: hw + Math.max(0.2, Math.min(3.5, r - 0.4)) + 0.9, oil: Math.random() < this.settings.oil, dropT: 0, drops: 0, parked: false };
+    b.failed = { t: 0, side, out: hw + Math.max(0.2, Math.min(3.5, r - 0.4)) + 0.9, oil: Math.random() < this.settings.oil, dropT: 0, drops: 0, parked: false,
+      fire: Math.random() < this.settings.fire ? { dur: this.settings.fireTime } : null };
     b.vehicle.engineDead = true;
   }
 

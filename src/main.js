@@ -164,7 +164,7 @@ class App {
   }
 
   // ------------------------------------------------------------------ races
-  get raceSettings() { let s = {}; try { s = JSON.parse(localStorage.getItem('dirtBuggy.race') || '{}'); } catch { /* ignore */ } s = { bots: 10, skill: 2, laps: 5, failures: 0.05, oil: 0.5, ...s }; s.bots = Math.max(0, Math.min(MAX_BOTS, s.bots));
+  get raceSettings() { let s = {}; try { s = JSON.parse(localStorage.getItem('dirtBuggy.race') || '{}'); } catch { /* ignore */ } s = { bots: 10, skill: 2, laps: 5, failures: 0.05, oil: 0.5, fire: 0.25, fireTime: 120, ...s }; s.bots = Math.max(0, Math.min(MAX_BOTS, s.bots));
     s.cars = Array.from({ length: MAX_BOTS }, (_, i) => (PRESETS.some((p) => p.id === s.cars?.[i]) ? s.cars[i] : 'same'));   // each bot slot's vehicle
     return s; }
   set raceSettings(s) { try { localStorage.setItem('dirtBuggy.race', JSON.stringify(s)); } catch { /* ignore */ } }
@@ -172,7 +172,7 @@ class App {
   /** a race as set in the race panel (Esc; O starts one straight away): each bot in the car picked for its slot, you at the back of the grid, the lights, then laps to the flag */
   startRace() {
     this.endRace(true);
-    const { bots, skill, laps, cars, failures, oil } = this.raceSettings;
+    const { bots, skill, laps, cars, failures, oil, fire, fireTime } = this.raceSettings;
     const wait = awaitModels(cars.slice(0, bots).filter((id) => id !== 'same').map(vehicleById));
     if (wait && !this._waited) {                          // a bot's car is still downloading: start once it is here (or has failed)
       this.hud.toast('Loading the cars…', 3000);
@@ -180,7 +180,7 @@ class App {
       return;
     }
     this.race = new Race(this.world, this.vehicle, {
-      bots, skill, laps, cars, failures, oil,
+      bots, skill, laps, cars, failures, oil, fire, fireTime,
       configFor: (id) => DevPanel.savedConfig(vehicleById(id)),         // with any tweaks you have saved for that car
       makeView: (vehicle, color) => { const view = new CarView(this.scene); view.tint = color; view.build(vehicle); return view; },
     });
@@ -284,7 +284,7 @@ class App {
           if (e.type === 'finish' && e.car.isPlayer && e.place === 1 && race.bots.length) { this.trackView.crowd?.win(); this.hud.toast('YOU WIN!', 3000); }
           if (e.type === 'over') this.hud.showResults(race.resultsHtml());
           if (e.type === 'failure') {
-            this.hud.toast(`${e.car.name}: engine failure${e.car.failed.oil ? ' · oil on track!' : ''}`, 2600);
+            this.hud.toast(`${e.car.name}: ${e.car.failed.fire ? 'engine fire!' : 'engine failure'}${e.car.failed.oil ? ' · oil on track!' : ''}`, 2600);
             const c = (this.watched?.vehicle || v).body.position, p = e.car.vehicle.body.position, d = Math.hypot(p.x - c.x, p.z - c.z);
             if (d < 120) this.audio.thump(Math.min(1, 40 / (d + 20)));                // the bang, if it's near enough to hear
           }

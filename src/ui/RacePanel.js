@@ -8,6 +8,9 @@ const LAP_CHOICES = [1, 2, 3, 5, 8, 10, 15, 20];
 const TABS = [['race', 'Race'], ['bots', 'Bot AI'], ['graphics', 'Graphics'], ['engine', 'Engine']];
 const FAIL_CHOICES = [0, 0.02, 0.05, 0.1, 0.2, 0.35, 0.5, 1];
 const OIL_CHOICES = [0, 0.25, 0.5, 0.75, 1];
+const FIRE_CHOICES = [0, 0.1, 0.25, 0.5, 0.75, 1];
+const FIRE_TIMES = [12, 30, 60, 120, 180, 360, 720];   // seconds
+const dur = (s) => (s < 60 ? `${s} s` : `${s / 60} min`);
 const LISTEN = ['Off', 'Idle', '25% revs', '50% revs', '75% revs', 'Redline', 'Rev up & down', 'Throttle blips'];
 
 /** what Listen plays: [revs 0..1, throttle 0..1] at time t (s) */
@@ -73,6 +76,10 @@ export class RacePanel {
           step: (d) => { const s = app.raceSettings; app.raceSettings = { ...s, failures: FAIL_CHOICES[clamp(pick(FAIL_CHOICES, s.failures) + d, 0, FAIL_CHOICES.length - 1)] }; }, bar: () => app.raceSettings.failures },
         { label: 'Oil spills', hidden: () => !app.raceSettings.failures, get: () => { const o = app.raceSettings.oil; return o ? `${Math.round(o * 100)}% of failures` : 'Never'; },
           step: (d) => { const s = app.raceSettings; app.raceSettings = { ...s, oil: OIL_CHOICES[clamp(pick(OIL_CHOICES, s.oil) + d, 0, OIL_CHOICES.length - 1)] }; }, bar: () => app.raceSettings.oil },
+        { label: 'Engine fires', hidden: () => !app.raceSettings.failures, get: () => { const f = app.raceSettings.fire; return f ? `${Math.round(f * 100)}% of failures` : 'Never'; },
+          step: (d) => { const s = app.raceSettings; app.raceSettings = { ...s, fire: FIRE_CHOICES[clamp(pick(FIRE_CHOICES, s.fire) + d, 0, FIRE_CHOICES.length - 1)] }; }, bar: () => app.raceSettings.fire },
+        { label: 'Fire burns for', hidden: () => !app.raceSettings.failures || !app.raceSettings.fire, get: () => `${dur(app.raceSettings.fireTime)}, dying down`,
+          step: (d) => { const s = app.raceSettings; app.raceSettings = { ...s, fireTime: FIRE_TIMES[clamp(pick(FIRE_TIMES, s.fireTime) + d, 0, FIRE_TIMES.length - 1)] }; }, bar: () => FIRE_TIMES.indexOf(app.raceSettings.fireTime) / (FIRE_TIMES.length - 1) },
         { id: 'reset', button: true, label: () => `Reset ${lvl().name}`, act: () => { resetBotSkill(this.editLevel ?? app.raceSettings.skill); applied(); this.render(); } },
         { id: 'resetall', button: true, label: () => 'Reset every level', act: () => { resetAllBotSkills(); applied(); this.render(); } },
       ],
