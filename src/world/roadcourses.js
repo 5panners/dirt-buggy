@@ -9,6 +9,27 @@ import { fbm } from './noise.js';
 
 const cr = (a, b, c, d, t) => 0.5 * ((2 * b) + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t * t * t);
 
+/** where two barriers cross close to their ends (the corners of a crossroads), cut both off at the point they meet, so neither sticks out */
+function trimEnds(runs, reach = 8) {                     // reach: how many points from an end still counts as its stub
+  const cuts = [];
+  runs.forEach((A, a) => runs.forEach((B, b) => {
+    if (b < a) return;
+    for (let i = 0; i < A.length - 1; i++) for (let j = b === a ? i + 2 : 0; j < B.length - 1; j++) {   // (a barrier can also cross itself, end over end)
+      const [ax, az] = A[i], [bx, bz] = B[j], dx = A[i + 1][0] - ax, dz = A[i + 1][1] - az, ex = B[j + 1][0] - bx, ez = B[j + 1][1] - bz, den = dx * ez - dz * ex;
+      if (Math.abs(den) < 1e-9) continue;
+      const t = ((bx - ax) * ez - (bz - az) * ex) / den, u = ((bx - ax) * dz - (bz - az) * dx) / den;
+      if (t >= 0 && t <= 1 && u >= 0 && u <= 1) { const p = [ax + dx * t, az + dz * t]; cuts.push([A, i, p], [B, j, p]); }
+    }
+  }));
+  const ends = new Map();                                // per run: the innermost cut at each end
+  for (const [run, i, p] of cuts) {
+    const e = ends.get(run) ?? ends.set(run, {}).get(run);
+    if (i < reach && (!e.a || i > e.a[0])) e.a = [i, p];
+    else if (i > run.length - 2 - reach && (!e.b || i < e.b[0])) e.b = [i, p];
+  }
+  for (const [run, { a, b }] of ends) run.splice(0, run.length, ...(a ? [a[1]] : []), ...run.slice(a ? a[0] + 1 : 0, b ? b[0] + 1 : run.length), ...(b ? [b[1]] : []));
+}
+
 /**
  * @param {object} o
  *   id, name, blurb, accent   for the cards and the HUD
@@ -141,10 +162,10 @@ export function makeCircuit(o) {
     sky: { top: 0x4a86d0, bottom: 0xd8e6f2, fog: 0xd9e3ea, fogNear: 300, fogFar: 1500 },
 
     walls(world) {
-      const T = world.track, n = T.length, off = WIDTH / 2 + barrier.offset, near = WIDTH / 2 + Math.min(4, barrier.offset - 0.3);
+      const T = world.track, n = T.length, off = WIDTH / 2 + barrier.offset, near = WIDTH / 2 + Math.min(4, barrier.offset - 0.3), runs = [];
       for (const side of [1, -1]) {
         let run = [];
-        const flush = () => { if (run.length > 1) world.addWall(run, { height: barrier.height ?? 0.9, thickness: barrier.style === 'concrete' ? 0.5 : 0.8, style: barrier.style, fence: !!barrier.fence }); run = []; };
+        const flush = () => { if (run.length > 1) runs.push(run); run = []; };
         for (let i = 0; i <= n; i += 2) {
           const s = T[i % n], inside = Math.sign(s.curv) === side && Math.abs(s.curv) > 1 / (off + 6);
           const x = s.x + s.rx * off * side, z = s.z + s.rz * off * side;
@@ -154,6 +175,8 @@ export function makeCircuit(o) {
         }
         flush();
       }
+      trimEnds(runs);
+      for (const run of runs) world.addWall(run, { height: barrier.height ?? 0.9, thickness: barrier.style === 'concrete' ? 0.5 : 0.8, style: barrier.style, fence: !!barrier.fence });
     },
 
     spawns(world) {
