@@ -17,9 +17,9 @@ the last one you picked is preselected. **Esc > Race > Change circuit** comes ba
 | Circuit | Length | Bends | Surface | Humps |
 | --- | --- | --- | --- | --- |
 | Red Clay Oval | 1000 m, 311.5 m straights | 60 m radius, 10° | Dirt | one, 0.9 m, mid back straight |
-| Kestrel Park | 1110 m mini GP road course | 9 corners, 20 m hairpin | Asphalt, white edge lines, gravel traps | flat |
-| Ardenne Ring (after Spa) | 1860 m, fast and flowing | 12 corners, 23 m tightest | Asphalt, white edge lines, gravel traps | 33 m: the dip and steep climb, a long uphill straight |
-| Corkscrew Hills (after Laguna Seca) | 1070 m | 9 corners, 21 m tightest | Asphalt, white edge lines, gravel traps | 36 m: a long climb, then a blind left-right dropping at 20% |
+| Kestrel Park | 1110 m mini GP road course | 9 corners, 20 m hairpin | Asphalt, white edge lines, corner kerbs, gravel traps | flat |
+| Ardenne Ring (after Spa) | 1860 m, fast and flowing | 12 corners, 23 m tightest | Asphalt, white edge lines, corner kerbs, gravel traps | 33 m: the dip and steep climb, a long uphill straight |
+| Corkscrew Hills (after Laguna Seca) | 1070 m | 9 corners, 21 m tightest | Asphalt, white edge lines, corner kerbs, gravel traps | 36 m: a long climb, then a blind left-right dropping at 20% |
 | Pretzel Park | 998 m | 8 corners, two crossings | Dirt | flat; a level crossroads, and a 2 m kicker that jumps the cross road onto a landing ramp |
 | Test Circuit | 1860 m, 13 m wide | bowls banked 20° (tarmac) and 14° (dirt), a 10° berm, esses | half asphalt, half dirt | tabletop, crest, big jump and a double; whoops, ruts, broken tarmac |
 
@@ -31,7 +31,7 @@ The oval comes from `makeOval` in `src/world/oval.js`.
 The road courses are `src/world/roadcourses.js`, all built by `makeCircuit` from control points `[x, z, height]`
 (scaled, then centred, the world sized to fit); the land follows the track's height (inverse-distance weighted from the
 centreline) so climbs sit in hillsides rather than on embankments. Kestrel Park is an original flat tarmac course (start straight, a fast right-left into a
-tightening right, a chicane, the back straight, a hairpin, esses, the final corner) with a white line along each edge
+tightening right, a chicane, the back straight, a hairpin, esses, the final corner) with a white line along each edge and grubby, tyre-marked kerbs at the corners
 all the way round both edges (on all three road courses) and grass right up to them, gravel on the outside of the slower ones and tyre barriers 8 m back (left
 out on the insides of tight corners). The other two are loosely based on real circuits, simplified and scaled
 down (about 0.3-0.5x) and given original names. All three are first layouts for testing: no circuit-specific

@@ -6,6 +6,30 @@ import { valueNoise, fbm, groundLumps } from '../world/noise.js';
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /** a tiling greyscale noise texture used as surface detail */
+/**
+ * Kerb paint, 8 m along (red and white 2 m blocks) by 1.2 m across (v = 0 at the track edge). Grubby: the paint worn and
+ * stained, dirt in the joins, and black tyre marks smeared along it, heaviest by the track where the wheels run.
+ */
+function kerbTexture(grubby) {
+  const t = canvasTexture(512, 64, (g, W, H) => {
+    for (let k = 0; k < 4; k++) { g.fillStyle = k % 2 ? (grubby ? '#a8332b' : '#c41a1a') : (grubby ? '#d6d2c8' : '#eeeeee'); g.fillRect((k * W) / 4, 0, W / 4, H); }
+    if (!grubby) return;
+    const R = Math.random;
+    for (let i = 0; i < 1600; i++) { g.fillStyle = `rgba(${60 + R() * 40},${50 + R() * 30},${35 + R() * 20},${0.06 + R() * 0.16})`; g.fillRect(R() * W, R() * H, 2 + R() * 10, 1 + R() * 5); }   // grime
+    for (let k = 0; k <= 4; k++) { g.fillStyle = 'rgba(40,34,28,0.55)'; g.fillRect((k * W) / 4 - 2, 0, 4, H); }                    // dirt in the joins
+    g.globalCompositeOperation = 'multiply';
+    for (let i = 0; i < 44; i++) {                               // tyre marks: long dark smears, mostly near the track edge (the bottom: v = 0, with the canvas flipped)
+      const wd = 4 + R() * 9, y = H - wd - Math.pow(R(), 1.8) * H * 0.85, x = R() * W, len = 80 + R() * 260, a = 0.35 + R() * 0.5;
+      const gr = g.createLinearGradient(x, 0, x + len, 0); gr.addColorStop(0, 'rgba(20,20,20,0)'); gr.addColorStop(0.25, `rgba(20,20,20,${a})`); gr.addColorStop(1, 'rgba(20,20,20,0)');
+      g.fillStyle = gr; g.save(); g.translate(x, y); g.rotate((R() - 0.5) * 0.12); g.fillRect(0, 0, len, wd); g.restore();
+      if (x + len > W) { g.save(); g.translate(x - W, y); g.fillStyle = gr; g.fillRect(0, 0, len, wd); g.restore(); }
+    }
+    g.globalCompositeOperation = 'source-over';
+    g.fillStyle = 'rgba(70,60,45,0.35)'; g.fillRect(0, 0, W, 6);   // grass-side edge: muddy
+  });
+  t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8;
+  return t;
+}
 function noiseTexture(size = 256, contrast = 0.3, base = 0.88) {
   const c = document.createElement('canvas'); c.width = c.height = size;
   const ctx = c.getContext('2d'), img = ctx.createImageData(size, size);
@@ -277,30 +301,42 @@ export class TrackView {
   _kerbs() {
     const w = this.world, T = w.track, M = T.length;
     if (!w.map.kerbStrips) return;
-    const pos = [], col = [], red = [0.78, 0.1, 0.1], white = [0.93, 0.93, 0.93];
-    for (let i = 0; i < M; i++) {
-      const a = T[i], b = T[(i + 1) % M];
-      if (!a.kerb || !b.kerb) continue;                       // (crossroads: no kerbs across the other road)
-      const line = w.map.edgeLines, c = line ? white : Math.floor(i / 2) % 2 ? red : white, i0 = line ? -0.34 : 0, i1 = line ? -0.12 : 1.2;
-      for (const side of [1, -1]) {
-        const q = [];
-        for (const [s, d] of [[a, a.w / 2 + i0], [b, b.w / 2 + i0], [b, b.w / 2 + i1], [a, a.w / 2 + i1]]) {
-          const x = s.x + s.rx * d * side, z = s.z + s.rz * d * side;
-          q.push([x, w.heightAt(x, z) + (line ? 0.025 : 0.04), z]);
-        }
-        const tri = side > 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3];
-        for (const k of tri) { pos.push(...q[k]); col.push(...c); }
-      }
-    }
     this._tarmac();
     this._ramps();
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-    geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
-    geo.computeVertexNormals();
-    const mesh = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 }));
-    mesh.receiveShadow = true;
-    this.scene.add(mesh);
+    const strip = (keep, i0, i1, lift, mat, uvAlong) => {       // a strip along one or both edges, from i0 to i1 metres out from the edge
+      const pos = [], uv = [];
+      for (const side of [1, -1]) {
+        let u = 0;
+        for (let i = 0; i < M; i++) {
+          const a = T[i], b = T[(i + 1) % M], step = Math.hypot(b.x - a.x, b.z - a.z);
+          if (keep(a, b, side)) {
+            const q = [];
+            for (const [s, d] of [[a, a.w / 2 + i0], [b, b.w / 2 + i0], [b, b.w / 2 + i1], [a, a.w / 2 + i1]]) {
+              const x = s.x + s.rx * d * side, z = s.z + s.rz * d * side;
+              q.push([x, w.heightAt(x, z) + lift, z]);
+            }
+            const U = [[u, 0], [u + step, 0], [u + step, 1], [u, 1]];
+            for (const k of side > 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3]) { pos.push(...q[k]); uv.push(U[k][0] / uvAlong, U[k][1]); }
+          }
+          u += step;
+        }
+      }
+      if (!pos.length) return;
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      geo.computeVertexNormals();
+      const mesh = new THREE.Mesh(geo, mat); mesh.receiveShadow = true; this.scene.add(mesh);
+    };
+    const flat = { roughness: 0.75, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -2 };
+    if (!w.map.edgeLines) {                                     // the old full-length red-and-white kerbs (1.2 m wide, 2 m blocks)
+      strip((a, b) => a.kerb && b.kerb, 0, 1.2, 0.04, new THREE.MeshStandardMaterial({ ...flat, map: kerbTexture(false) }), 4);
+      return;
+    }
+    // a white line just inside each edge of the tarmac, as on British club circuits (none on dirt, none across a crossroads)
+    strip((a, b) => a.kerb && b.kerb, -0.34, -0.12, 0.025, new THREE.MeshStandardMaterial({ ...flat, color: 0xe6e6e2 }), 1);
+    // and at the corners, low painted kerbs outside it: weathered, grubby and laid over with black tyre marks
+    const on = (s, side) => (side > 0 ? s.kerbR : s.kerbL);
+    strip((a, b, side) => on(a, side) && on(b, side), 0, 1.2, 0.04, new THREE.MeshStandardMaterial({ ...flat, map: kerbTexture(true), roughness: 0.85 }), 8);
   }
 
   /** jump ramps (kicker / landing props): solid concrete blocks, their tops under the tarmac strip */

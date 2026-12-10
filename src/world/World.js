@@ -60,6 +60,7 @@ export class World {
     for (const p of this.props) prepProp(p);
     this._buildTrack();
     map.prepare?.(this);            // e.g. precompute terrain that follows the track
+    if (map.edgeLines) this._cornerKerbs();
     this._buildGrid();
     this.walls = [];
     this._wallGrid = new Map();
@@ -192,6 +193,27 @@ export class World {
     }
   }
 
+  /**
+   * edgeLines maps: low painted kerbs just outside the white line, only where cars use them: on the inside of each corner
+   * through the apex, and on the outside from mid-corner out past the exit. Sets s.kerbIn / s.kerbOut sides as
+   * s.kerbR / s.kerbL (right = + lat). Only where s.kerb allows (not on dirt, not across crossroads).
+   */
+  _cornerKerbs() {
+    const T = this.track, M = T.length, thr = this.map.kerbCurvature ?? 0.011, at = (i) => ((i % M) + M) % M;
+    for (const s of T) s.kerbR = s.kerbL = false;
+    const inC = T.map((t) => Math.abs(t.curv) > thr);
+    for (let i = 0; i < M; i++) {
+      if (!inC[i] || inC[at(i - 1)]) continue;                    // the start of a corner
+      let j = i; while (inC[at(j + 1)] && j - i < M) j++;
+      if (j - i < 4) continue;                                    // a kink, not a corner
+      let c = 0; for (let k = i; k <= j; k++) c += T[at(k)].curv;
+      const right = c > 0, mid = Math.round((i + j) / 2);         // + curvature: turning right, so the inside is the right
+      for (let k = i - 6; k <= j + 6; k++) { const s = T[at(k)]; if (right) s.kerbR = true; else s.kerbL = true; }
+      for (let k = mid; k <= j + 22; k++) { const s = T[at(k)]; if (right) s.kerbL = true; else s.kerbR = true; }
+    }
+    for (const s of T) if (!s.kerb) s.kerbR = s.kerbL = false;
+  }
+
   /** base (natural) terrain height before track/zone blending */
   terrainHeight(x, z) { return this.map.terrain ? this.map.terrain(x, z, this) : 0; }
 
@@ -273,11 +295,11 @@ export class World {
           const t = smoothstep(hw + 1.5 + fw, hw + blend + fw, d);
           h = lerp(trackH[k], h, t);
           if (d <= hw) surf = SURF[map.roadSurface ?? 'Asphalt'];
-          else if (d <= hw + 1.2 && s.kerb && !map.edgeLines && !(trackLat[k] > 0 && s.noKerbR)) surf = SURF.Kerb;   // edgeLines: painted lines instead, grass to the edge
+          else if (d <= hw + 1.2 && (map.edgeLines ? (trackLat[k] > 0 ? s.kerbR : s.kerbL) : s.kerb && !(trackLat[k] > 0 && s.noKerbR))) surf = SURF.Kerb;   // edgeLines: corner kerbs only
           else if (d <= hw + runoff) surf = SURF.Asphalt; // run-off strip
           else if (gravel[k]) surf = SURF.Gravel;
           const o = map.paintTrackside?.(x, z, s, trackLat[k], d, hw, this);
-          if (o !== undefined && d > hw + (s.kerb && !map.edgeLines ? 1.2 : 0.3)) surf = o;
+          if (o !== undefined && d > hw + ((map.edgeLines ? (trackLat[k] > 0 ? s.kerbR : s.kerbL) : s.kerb) ? 1.2 : 0.3)) surf = o;
         }
         if (map.adjust) {                                          // maps can still reshape the finished ground: canals, jumps, bumps ...
           const A = this._adj || (this._adj = { h: 0, surf: 0 });
@@ -352,8 +374,8 @@ export class World {
     }
     const S = SURFACES[surf];
     if (surf === SURF.Kerb) {
-      // modern kerb: low (1.5 cm) with a gentle rumble ripple, not random rubble
-      h += 0.015 + 0.006 * Math.sin((x + z) * 4.2);
+      // low painted kerb (1.5 cm) with a rumble ripple: ridges about 0.6 m apart, enough to shake the car
+      h += 0.015 + 0.014 * Math.abs(Math.sin((x + z) * 3.7)) + 0.004 * valueNoise(x * 3.1, z * 3.1);
     } else if (S.bump > 0) h += S.bump * (valueNoise(x * 1.7, z * 1.7) + 0.5 * valueNoise(x * 4.1 + 3, z * 4.1));
     if (out) out.s = surf;
     return h;

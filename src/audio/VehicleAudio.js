@@ -263,7 +263,7 @@ class CarVoice {
     this.squealGain = make(); this.squealFilter = ctx.createBiquadFilter(); this.squealFilter.type = 'bandpass'; this.squealFilter.Q.value = 12; this.squealFilter.frequency.value = 950;
     noise().connect(this.squealFilter).connect(this.squealGain);
     this.looseGain = make(); const lf = ctx.createBiquadFilter(); lf.type = 'lowpass'; lf.frequency.value = 500; noise().connect(lf).connect(this.looseGain);
-    this.kerbGain = make(); const kf = ctx.createBiquadFilter(); kf.type = 'lowpass'; kf.frequency.value = 260;
+    this.kerbGain = make(); const kf = ctx.createBiquadFilter(); kf.type = 'lowpass'; kf.frequency.value = 340;
     const kmod = ctx.createGain(); kmod.gain.value = 0.5; this.kerbLfo = ctx.createOscillator(); this.kerbLfo.type = 'square'; this.kerbLfo.frequency.value = 12;
     const kd = ctx.createGain(); kd.gain.value = 0.5; this.kerbLfo.connect(kd).connect(kmod.gain); this.kerbLfo.start();
     noise().connect(kf).connect(kmod).connect(this.kerbGain);
@@ -344,14 +344,14 @@ class CarVoice {
       if (!w.contact || !w.surface) continue;
       if (w.surface.smoke) squeal = Math.max(squeal, Math.min(1, Math.max(0, w.tire.normSlip - 0.85) * 1.2) * Math.min(1, w.Fz / Math.max(300, w.staticLoad * 0.9)));   // loaded relative to the car's own weight, so a kart squeals like a coupe
       if (w.surface.dust) loose = Math.max(loose, Math.min(1, Math.abs(w.vx) / 25));
-      if (w.surface.name === 'Kerb') kerb = 1;
+      if (w.surface.name === 'Kerb') kerb += 0.5;                // two wheels on it: full rumble
     }
     this.squealGain.gain.setTargetAtTime(squeal * 0.6 * S.tyres, t, 0.03);
     this.squealFilter.frequency.setTargetAtTime((800 + squeal * 400) * dop, t, 0.05);
     this.looseGain.gain.setTargetAtTime(loose * 0.25 * S.tyres, t, 0.05);
     const sp2 = vehicle.speed;
-    this.kerbGain.gain.setTargetAtTime(kerb * Math.min(1, sp2 / 25) * 0.55 * S.tyres, t, 0.03);
-    this.kerbLfo.frequency.setTargetAtTime(Math.max(5, Math.min(48, sp2 * 1.5)), t, 0.1);
+    this.kerbGain.gain.setTargetAtTime(Math.min(1, kerb) * Math.min(1, sp2 / 20) * 0.7 * S.tyres, t, 0.02);
+    this.kerbLfo.frequency.setTargetAtTime(Math.max(5, Math.min(60, sp2 / 0.6)), t, 0.05);   // the kerb's ridges are about 0.6 m apart
 
     // walls: continuous scrape and the hit itself
     let sc = this.scrape || 0; this.scrape = 0;
