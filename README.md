@@ -52,7 +52,7 @@ down. Gaps under 0.6 s keep the drift going; spinning past 100° or hitting the 
 A **jump** shows its length (take-off to landing, flights over 0.2 s above 30 km/h) for a couple of seconds, flagged
 when it beats your saved best.
 **Esc** (or a controller's Start) opens the **Race panel**: choose 0-10 bots, their difficulty, the number of laps and
-the car in each bot's slot (your car, Rascal or Corvo; **Bot cars** sets the whole field at once, including alternating), then Start race (0 bots is a timed run). Mouse, arrows + Enter, or d-pad + A; the game pauses while it's open.
+the car in each bot's slot (Rascal or Corvo; the one you are driving until you change it; **Bot cars** sets the whole field at once, including alternating), then Start race (0 bots is a timed run). Mouse, arrows + Enter, or d-pad + A; the game pauses while it's open.
 Its **Graphics** tab (Q / E or LB / RB to switch tabs) sets the **time of day** (fixed, or a running clock at an hour a
 minute) with a sun that crosses the sky, sunset glow, a moon with markings and stars at night, and the floodlights and
 headlights coming on after dark; plus the **sun** and **moon brightness** at their highest, the **shadow distance** (15-150 m

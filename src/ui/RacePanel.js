@@ -14,11 +14,10 @@ function listenAt(mode, t) {
   if (mode === 6) { const p = t % 4.5; return p < 3 ? [p / 3, 1] : [1 - (p - 3) / 1.5, 0]; }
   const p = t % 1.6; return p < 0.18 ? [0.75 * p / 0.18, 1] : [0.75 * Math.exp(-(p - 0.18) * 3.5), 0];
 }
-// what a bot slot can drive: your car (whichever you pick) or a particular one
-const CARS = ['same', ...PRESETS.map((p) => p.id)], carName = (id) => (id === 'same' ? 'Your car' : PRESETS.find((p) => p.id === id).short);
+// what a bot slot can drive
+const CARS = PRESETS.map((p) => p.id);
 // the whole field at once; picking cars slot by slot shows as Custom
 const FIELDS = [
-  ['All your car', () => 'same'],
   ...PRESETS.map((p) => [`All ${p.short}`, () => p.id]),
   ['Alternating', (i) => PRESETS[i % PRESETS.length].id],
 ];
@@ -46,11 +45,12 @@ export class RacePanel {
       step: (d) => { app.audio.setTune(key, +clamp(Math.round((tune()[key] + d * stepSize) / stepSize) * stepSize, min, max).toFixed(4)); hear(); },
     });
     const times = (v) => `${v.toFixed(2)}×`, pct = (v) => `${Math.round(v * 100)}%`, hz = (v) => (v >= 1000 ? `${(v / 1000).toFixed(v % 1000 ? 2 : 0)} kHz` : `${Math.round(v)} Hz`), db = (v) => `${v > 0 ? '+' : ''}${v} dB`;
-    const fieldIs = (s) => FIELDS.findIndex(([, f]) => s.cars.slice(0, s.bots).every((c, i) => c === f(i)));
+    const carIn = (s, i) => (s.cars[i] === 'same' ? app.vehicle.config.id : s.cars[i]);     // a slot never set has the car you are driving
+    const fieldIs = (s) => FIELDS.findIndex(([, f]) => s.cars.slice(0, s.bots).every((_, i) => carIn(s, i) === f(i)));
     const slot = (i) => ({
       slot: true, label: `<em>P${i + 1}</em><i style="background:#${BOTS[i][1].toString(16).padStart(6, '0')}"></i>${BOTS[i][0]}`, hidden: () => i >= app.raceSettings.bots,
-      get: () => carName(app.raceSettings.cars[i]),
-      step: (d) => { const s = app.raceSettings; s.cars[i] = CARS[(CARS.indexOf(s.cars[i]) + d + CARS.length) % CARS.length]; app.raceSettings = s; },
+      get: () => PRESETS.find((p) => p.id === carIn(app.raceSettings, i)).short,
+      step: (d) => { const s = app.raceSettings; s.cars[i] = CARS[(CARS.indexOf(carIn(s, i)) + d + CARS.length) % CARS.length]; app.raceSettings = s; },
     });
     this.rows = {
       race: [
