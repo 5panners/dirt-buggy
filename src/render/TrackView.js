@@ -89,14 +89,14 @@ export class TrackView {
         const f = 1 - 0.22 * groove + 0.12 * cushion + nz * 0.25;
         r = 0.52 * f; g = 0.30 * f; b = 0.18 * f * 0.98;
       } else if (sid === SURF.Grass) {
-        // muted parkland grass: broad lush and dry swathes, smaller patches, and darker, thinner grass under the trees
+        // dry English summer grass (olive straw, as in photos of UK circuits): broad lush and dry swathes, smaller patches, and darker, thinner grass under the trees
         const lush = smooth(-0.35, 0.45, fbm(x * 0.011 + 31, z * 0.011, 3)), dry = smooth(0.05, 0.6, fbm(x * 0.017 - 70, z * 0.017 + 12, 3));
         const patch = valueNoise(x * 0.05 + 9, z * 0.05) * 0.5 + valueNoise(x * 0.13, z * 0.13 - 4) * 0.3, f = 1 + nz * 0.22 + patch * 0.2;
-        r = 0.24; g = 0.33; b = 0.165;
-        r += (0.165 - r) * lush; g += (0.265 - g) * lush; b += (0.12 - b) * lush;
-        r += (0.36 - r) * dry * 0.8; g += (0.355 - g) * dry * 0.8; b += (0.195 - b) * dry * 0.8;
+        r = 0.36; g = 0.34; b = 0.08;
+        r += (0.22 - r) * lush; g += (0.28 - g) * lush; b += (0.06 - b) * lush;
+        r += (0.49 - r) * dry * 0.8; g += (0.42 - g) * dry * 0.8; b += (0.13 - b) * dry * 0.8;
         const u = under[q];
-        r += (0.13 - r) * u; g += (0.135 - g) * u; b += (0.07 - b) * u;   // worn, shaded: darker and browner
+        r += (0.16 - r) * u; g += (0.15 - g) * u; b += (0.045 - b) * u;   // worn, shaded: darker and browner
         r *= f; g *= f; b *= f;
       }
       C[q * 3] = r; C[q * 3 + 1] = g; C[q * 3 + 2] = b;
@@ -132,7 +132,7 @@ export class TrackView {
       this.scene.add(mesh);
     }
     // a wide flat plain out to the horizon so the world doesn't end at the edge of the heightfield
-    const plain = new THREE.Mesh(new THREE.RingGeometry(half * 0.95, 2800, 64, 1), new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(0.2, 0.27, 0.14), roughness: 1, map: noiseTexture() }));   // the grass's average (linear, as the vertex colours are)
+    const plain = new THREE.Mesh(new THREE.RingGeometry(half * 0.95, 2800, 64, 1), new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(0.3, 0.29, 0.075), roughness: 1, map: noiseTexture() }));   // the grass's average (linear, as the vertex colours are)
     plain.rotation.x = -Math.PI / 2; plain.position.y = -0.6;
     this.scene.add(plain);
   }
@@ -266,7 +266,8 @@ export class TrackView {
     return u > -26 && u < 4 && Math.abs(v) < st.len / 2 + 10;
   }
 
-  /** maps with kerbStrips (road courses): the tarmac, and red-and-white kerbs all the way round both edges (1.2 m wide, 2 m blocks) */
+  /** maps with kerbStrips (road courses): the tarmac, and along both edges either red-and-white kerbs (1.2 m wide, 2 m blocks) or,
+   * with edgeLines, a white line painted just inside the edge of the tarmac, as on British club circuits */
   _kerbs() {
     const w = this.world, T = w.track, M = T.length;
     if (!w.map.kerbStrips) return;
@@ -274,12 +275,12 @@ export class TrackView {
     for (let i = 0; i < M; i++) {
       const a = T[i], b = T[(i + 1) % M];
       if (!a.kerb || !b.kerb) continue;                       // (crossroads: no kerbs across the other road)
-      const c = Math.floor(i / 2) % 2 ? red : white;
+      const line = w.map.edgeLines, c = line ? white : Math.floor(i / 2) % 2 ? red : white, i0 = line ? -0.34 : 0, i1 = line ? -0.12 : 1.2;
       for (const side of [1, -1]) {
         const q = [];
-        for (const [s, d] of [[a, a.w / 2], [b, b.w / 2], [b, b.w / 2 + 1.2], [a, a.w / 2 + 1.2]]) {
+        for (const [s, d] of [[a, a.w / 2 + i0], [b, b.w / 2 + i0], [b, b.w / 2 + i1], [a, a.w / 2 + i1]]) {
           const x = s.x + s.rx * d * side, z = s.z + s.rz * d * side;
-          q.push([x, w.heightAt(x, z) + 0.04, z]);
+          q.push([x, w.heightAt(x, z) + (line ? 0.025 : 0.04), z]);
         }
         const tri = side > 0 ? [0, 2, 1, 0, 3, 2] : [0, 1, 2, 0, 2, 3];
         for (const k of tri) { pos.push(...q[k]); col.push(...c); }

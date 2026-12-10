@@ -149,7 +149,8 @@ export function makeCircuit(o) {
     trackWidth: WIDTH,
     trackPoints: ctrl.map(([x, z, y = 0, bank = 0]) => [x, z, y, bank, WIDTH]),
     kerbStrips: true,
-    runoff: 0,                                  // grass right up to the kerbs
+    edgeLines: true,                            // a white line along each edge of the tarmac (where s.kerb allows), no raised kerbs
+    runoff: 0,                                  // grass right up to the edge
     blend: o.blend ?? 20,
     outerWall: barrier.offset, innerWall: barrier.offset,
     botMargin: o.botMargin ?? 1.0,
@@ -191,7 +192,7 @@ export function makeCircuit(o) {
 // tightening right, a chicane, the back straight, a hairpin, esses and the final corner.
 export const KESTREL = makeCircuit({
   id: 'gp', name: 'Kestrel Park', accent: '#e03a3e',
-  blurb: 'A 1 km mini grand-prix circuit on tarmac: kerbs, a chicane, a hairpin, esses and gravel traps.',
+  blurb: 'A 1 km mini grand-prix circuit on tarmac: a chicane, a hairpin, esses and gravel traps.',
   width: 11, corners: 9,
   ctrl: [[20, 100], [80, 100], [130, 98], [160, 85], [172, 60], [165, 35], [145, 20], [120, 15], [100, 0],
     [95, -25], [110, -50], [115, -80], [95, -105], [60, -115], [0, -115], [-60, -115], [-110, -112], [-150, -100], [-165, -75], [-150, -55],

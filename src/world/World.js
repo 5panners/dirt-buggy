@@ -272,11 +272,11 @@ export class World {
           const t = smoothstep(hw + 1.5 + fw, hw + blend + fw, d);
           h = lerp(trackH[k], h, t);
           if (d <= hw) surf = SURF[map.roadSurface ?? 'Asphalt'];
-          else if (d <= hw + 1.2 && s.kerb && !(trackLat[k] > 0 && s.noKerbR)) surf = SURF.Kerb;
+          else if (d <= hw + 1.2 && s.kerb && !map.edgeLines && !(trackLat[k] > 0 && s.noKerbR)) surf = SURF.Kerb;   // edgeLines: painted lines instead, grass to the edge
           else if (d <= hw + runoff) surf = SURF.Asphalt; // run-off strip
           else if (gravel[k]) surf = SURF.Gravel;
           const o = map.paintTrackside?.(x, z, s, trackLat[k], d, hw, this);
-          if (o !== undefined && d > hw + (s.kerb ? 1.2 : 0.3)) surf = o;
+          if (o !== undefined && d > hw + (s.kerb && !map.edgeLines ? 1.2 : 0.3)) surf = o;
         }
         if (map.adjust) {                                          // maps can still reshape the finished ground: canals, jumps, bumps ...
           const A = this._adj || (this._adj = { h: 0, surf: 0 });
