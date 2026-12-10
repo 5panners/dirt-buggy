@@ -1,5 +1,5 @@
 // Headless check: a simple pursuit driver takes a vehicle round a circuit for a few laps.
-//   node tools/lap-test.mjs [circuit id: oval | gp | ardenne | corkscrew] [vehicle id: rascal | delta]
+//   node tools/lap-test.mjs [circuit id: oval | gp | ardenne | corkscrew | pretzel | test] [vehicle id: rascal | delta]
 import { World } from '../src/world/World.js';
 import { circuitById } from '../src/world/circuits.js';
 import { Vehicle } from '../src/physics/Vehicle.js';

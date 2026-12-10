@@ -24,6 +24,7 @@ function outline(map) {
   return `<svg viewBox="${-VIEW.w / 2} ${-VIEW.h / 2} ${VIEW.w} ${VIEW.h}" aria-hidden="true">
     <path d="${d}" class="edge" stroke-width="${map.trackWidth + 10}"/>
     <path d="${d}" class="clay ${map.surfaceName.toLowerCase()}" stroke-width="${map.trackWidth}"/>
+    ${map.cardDirt ? `<path d="${map.cardDirt.map(([x, z], i) => `${i ? 'L' : 'M'}${z.toFixed(1)} ${(-x).toFixed(1)}`).join('')}" class="clay dirt" stroke-width="${map.trackWidth}"/>` : ''}
     ${humps}
     <line x1="${sx}" y1="${sy - hw}" x2="${sx}" y2="${sy + hw}" class="start"/>
   </svg>`;

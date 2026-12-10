@@ -1,5 +1,5 @@
 // Headless race: 10 bots plus a bot in your car, 3 laps of a circuit. Reports pace, resets, contact and step cost.
-//   node tools/race-test.mjs [skill 0-3] [circuit id: oval | gp | ardenne | corkscrew | pretzel] [vehicle id: rascal | delta]
+//   node tools/race-test.mjs [skill 0-3] [circuit id: oval | gp | ardenne | corkscrew | pretzel | test] [vehicle id: rascal | delta]
 import { World } from '../src/world/World.js';
 import { circuitById } from '../src/world/circuits.js';
 import { Vehicle } from '../src/physics/Vehicle.js';
@@ -20,7 +20,7 @@ for (let t = 0; t < 1.0; t += DT) { race.step(DT); me.setInput({ steer: 0, throt
 race.go();
 const all = [me, ...race.bots.map((b) => b.vehicle)];
 while (!race.finished.length || race.finished.length < race.cars.length) {
-  if (race.clock > 200) break;
+  if (race.clock > 320) break;
   myBot.drive(DT, all.slice(1)); me.step(DT);
   if (race.step(DT) > 1) hits++;
   if (steps % 10 === 0) { race.player.lap.update(DT * 10, me.body.position.x, me.body.position.z); race.update(DT * 10); }

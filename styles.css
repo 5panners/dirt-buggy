@@ -44,7 +44,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1a120c; col
 #loading .card svg { width: 100%; height: 100%; display: block; }
 #loading .card .edge { fill: none; stroke: #d8d4cc; stroke-linejoin: round; }
 #loading .card .clay { fill: none; stroke: #8a5a36; stroke-linejoin: round; }
-#loading .card .clay.asphalt { stroke: #3a3b3f; }
+#loading .card .clay.asphalt, #loading .card .clay.mixed { stroke: #3a3b3f; }
 #loading .card .hump { fill: #ffc20e; opacity: 0.9; }
 #loading .card .start { stroke: #fff; stroke-width: 5; stroke-dasharray: 4 3; }
 #loading .card h2 { margin: 10px 14px 2px; font-size: 30px; font-style: italic; font-weight: 800; letter-spacing: 1px; }
@@ -54,9 +54,9 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1a120c; col
 #loading .card .stats span { display: flex; flex-direction: column; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; opacity: 0.85; }
 #loading .card .stats b { font-size: 18px; letter-spacing: 0; text-transform: none; font-variant-numeric: tabular-nums; white-space: nowrap; }
 @media (min-width: 1180px) {            /* every circuit in one row under the vehicle panel */
-  #loading .cards { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 14px; width: min(1314px, 100vw); margin-bottom: 10px; }
-  #loading .card { width: auto; } #loading .card .map { height: 104px; } #loading .card h2 { font-size: 26px; } #loading .card .blurb { min-height: 76px; }
-  #loading .card .stats { grid-template-columns: 1fr 1fr; gap: 6px; }
+  #loading .cards { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px; width: min(1314px, 100vw); margin-bottom: 10px; }
+  #loading .card { width: auto; } #loading .card .map { height: 104px; } #loading .card h2 { font-size: 24px; letter-spacing: 0.5px; white-space: nowrap; } #loading .card .blurb { min-height: 96px; }
+  #loading .card .stats { grid-template-columns: 1.25fr 1fr; gap: 6px; } #loading .card .stats span { letter-spacing: 0.3px; white-space: nowrap; }
 }
 @media (max-height: 760px) { #loading h1 { font-size: 48px; } #loading .card .map { height: 84px; } #loading .stage { min-height: 220px; } #loading .card .blurb { display: none; } #loading .hint { margin: 0; } #loading #loadStatus { margin: 4px 0; } }
 #loading .cards.chosen .card:not(.sel) { opacity: 0.25; }

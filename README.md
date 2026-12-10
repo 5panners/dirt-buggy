@@ -1,11 +1,11 @@
 # Dirt Buggy
 
-Two cars, the Rascal XR off-road buggy and a four-wheel-drive Corvo Rally 4x4, on a dirt oval and three tarmac road courses, picked from cards on the opening screen. Plain Three.js r160 from a CDN, no build step.
+Two cars, the Rascal XR off-road buggy and a four-wheel-drive Corvo Rally 4x4, on a dirt oval, three tarmac road courses, a dirt pretzel and a mixed-surface test circuit, picked from cards on the opening screen. Plain Three.js r160 from a CDN, no build step.
 
 ```bash
 npm start          # http://localhost:8105
 npm test           # headless: a pursuit driver laps the oval (~33 s laps; reports the hump airtime)
-node tools/lap-test.mjs gp         # or ardenne, corkscrew, pretzel: the same on another circuit
+node tools/lap-test.mjs gp         # or ardenne, corkscrew, pretzel, test: the same on another circuit
 ```
 
 ## Circuits
@@ -21,6 +21,11 @@ the last one you picked is preselected. **Esc > Race > Change circuit** comes ba
 | Ardenne Ring (after Spa) | 1860 m, fast and flowing | 12 corners, 23 m tightest | Asphalt, kerbs, gravel traps | 33 m: the dip and steep climb, a long uphill straight |
 | Corkscrew Hills (after Laguna Seca) | 1070 m | 9 corners, 21 m tightest | Asphalt, kerbs, gravel traps | 36 m: a long climb, then a blind left-right dropping at 20% |
 | Pretzel Park | 998 m | 8 corners, two crossings | Dirt | flat; a level crossroads, and a 2 m kicker that jumps the cross road onto a landing ramp |
+| Test Circuit | 1860 m, 13 m wide | bowls banked 20° (tarmac) and 14° (dirt), a 10° berm, esses | half asphalt, half dirt | tabletop, crest, big jump and a double; whoops, ruts, broken tarmac |
+
+The Test Circuit (`src/world/testcircuit.js`) is a proving ground with a named board before each thing to try. `CORNERS` is its
+outline (`[along, across, radius, banking]`), `DIRT` says where the surface changes, and `FEATURES` places the jumps and bumps
+(`tabletop`, `crest`, `kicker`, `whoops`, `rough`), which are shaped into the ground itself. Lips and crests have a painted band.
 
 The oval comes from `makeOval` in `src/world/oval.js`.
 The road courses are `src/world/roadcourses.js`, all built by `makeCircuit` from control points `[x, z, height]`
