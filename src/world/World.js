@@ -1,6 +1,6 @@
 import { Vec3, clamp, smoothstep, lerp } from '../physics/math.js';
 import { SURFACES, SURF } from './Surfaces.js';
-import { valueNoise, fbm } from './noise.js';
+import { valueNoise, fbm, groundLumps } from './noise.js';
 import OVAL from './oval.js';
 
 // Back-compat re-exports (the test map's layout constants used to live here)
@@ -257,6 +257,7 @@ export class World {
         const x = i * res - half, k = j * n + i;
         let h = this.terrainHeight(x, z);
         let surf = map.paint ? map.paint(x, z, h, this) : SURF.Grass;
+        if (map.lumps !== false) h += groundLumps(x, z);           // humps and hollows (blended away beside the track)
         // track blend
         const d = trackDist[k];
         if (d < 1e8) {

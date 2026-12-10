@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { makeForest } from './Trees.js';
 import { Crowd } from './Crowd.js';
 import { SURFACES, SURF } from '../world/Surfaces.js';
-import { valueNoise, fbm } from '../world/noise.js';
+import { valueNoise, fbm, groundLumps } from '../world/noise.js';
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /** a tiling greyscale noise texture used as surface detail */
@@ -95,6 +95,12 @@ export class TrackView {
         r = 0.36; g = 0.34; b = 0.08;
         r += (0.22 - r) * lush; g += (0.28 - g) * lush; b += (0.06 - b) * lush;
         r += (0.49 - r) * dry * 0.8; g += (0.42 - g) * dry * 0.8; b += (0.13 - b) * dry * 0.8;
+        // blemishes: humps drier and paler, hollows lusher; scattered worn straw spots and dark clumps
+        const lump = w.map.lumps === false ? 0 : groundLumps(x, z) / 0.4;
+        r += lump * 0.05; g += lump * 0.02; b += lump * 0.012;
+        const worn = smooth(0.5, 0.75, valueNoise(x * 0.11 + 40, z * 0.11 - 23)), clump = smooth(0.52, 0.8, valueNoise(x * 0.16 - 61, z * 0.16 + 7));
+        r += (0.5 - r) * worn * 0.6; g += (0.42 - g) * worn * 0.6; b += (0.2 - b) * worn * 0.6;
+        r += (0.17 - r) * clump * 0.55; g += (0.22 - g) * clump * 0.55; b += (0.05 - b) * clump * 0.55;
         const u = under[q];
         r += (0.16 - r) * u; g += (0.15 - g) * u; b += (0.045 - b) * u;   // worn, shaded: darker and browner
         r *= f; g *= f; b *= f;

@@ -17,6 +17,13 @@ export function fbm(x, y, oct = 4) {
   for (let i = 0; i < oct; i++) { s += valueNoise(x * f, y * f) * a; n += a; a *= 0.5; f *= 2.03; }
   return s / n;
 }
+/**
+ * Humps and hollows in the open grass (metres, about +-0.4): a few-metre mounds and dips, as on any field that isn't a lawn.
+ * World adds them to the ground away from the track (the track blend fades them out at the edge); TrackView colours by them.
+ */
+export function groundLumps(x, z) {
+  return 0.28 * valueNoise(x * 0.075 + 17, z * 0.075 - 5) + 0.12 * valueNoise(x * 0.21 - 3, z * 0.21 + 8);
+}
 /** Small seeded PRNG for repeatable scenery placement. */
 export function rng(seed = 1) {
   let s = seed >>> 0;
