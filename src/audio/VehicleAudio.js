@@ -334,6 +334,7 @@ class CarVoice {
     const idleLevel = 1 + (T.idleVolume - 1) * Math.max(0, 1 - revs / 0.15);         // the Idle volume setting, faded out by 15% revs
     this.engGain.gain.setTargetAtTime(Math.max(0, 0.16 + load * 0.09 * T.throttleBoost - Math.min(0.5, revs) * 0.08) * top * idleLevel * T.volume * S.engine * (sp ? 0.85 : 1), t, k);
     this.recorded?.update(revs, load, rpm, dop, T);
+    if (vehicle.engineDead) { this.engGain.gain.setTargetAtTime(0, t, 0.25); this.intakeGain.gain.setTargetAtTime(0, t, 0.1); }   // a blown engine: silent
     this.intakeFilter.frequency.setTargetAtTime((400 + rpm * 0.4) * dop, t, k);
     this.intakeGain.gain.setTargetAtTime(load * 0.05 * (rpm / red) * S.engine * T.intake, t, k);
     if (this.turbo) { this.whine.frequency.setTargetAtTime((1400 + rpm * 0.95) * dop, t, k); this.whineGain.gain.setTargetAtTime(load * 0.014 * Math.min(1, rpm / (red * 0.6)) * S.engine * T.turbo, t, 0.08); }

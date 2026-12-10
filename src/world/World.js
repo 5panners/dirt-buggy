@@ -63,6 +63,7 @@ export class World {
     if (map.edgeLines) this._cornerKerbs();
     this._buildGrid();
     this.walls = [];
+    this.oil = [];                    // oil spilled on the ground: { x, z, r } patches (a blown engine in a race); slippery
     this._wallGrid = new Map();
     this._wallStamp = 0;
     map.walls?.(this);
@@ -401,8 +402,21 @@ export class World {
     const hz = (this._fullHeight(x, z + e) - this._fullHeight(x, z - e)) / (2 * e);
     out.height = h;
     out.normal.set(-hx, 1, -hz).normalize();
-    out.surface = SURFACES[surf];
+    out.surface = SURFACES[this.oil.length && this.oilAt(x, z) ? SURF.Oil : surf];
     return out;
+  }
+
+  /** inside a patch of spilled oil */
+  oilAt(x, z) { for (const o of this.oil) if ((x - o.x) ** 2 + (z - o.z) ** 2 < o.r * o.r) return true; return false; }
+
+  /** distance from (x, z) to the nearest wall or barrier (Infinity with none) */
+  wallDistance(x, z) {
+    let best = Infinity;
+    for (const w of this.walls) {
+      const ux = w.bx - w.ax, uz = w.bz - w.az, L2 = ux * ux + uz * uz || 1, t = Math.max(0, Math.min(1, ((x - w.ax) * ux + (z - w.az) * uz) / L2));
+      best = Math.min(best, Math.hypot(x - w.ax - ux * t, z - w.az - uz * t) - (w.t || 0) / 2);
+    }
+    return best;
   }
 
   // ---------- spawn points

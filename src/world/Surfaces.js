@@ -11,5 +11,6 @@ export const SURFACES = [
   { id: 7, name: 'Snow',        friction: 0.32, peakSlipScale: 1.5, falloff: 0.50, rollingDrag: 0.025, bump: 0.006, color: [0.92, 0.94, 0.97], dust: [1, 1, 1],         smoke: false },
   { id: 8, name: 'Ice',         friction: 0.12, peakSlipScale: 0.8, falloff: 0.10, rollingDrag: 0.000, bump: 0.000, color: [0.70, 0.85, 0.95], dust: [0.9, 0.95, 1],     smoke: false },
   { id: 9, name: 'Kerb',        friction: 0.90, peakSlipScale: 1.0, falloff: 0.00, rollingDrag: 0.002, bump: 0.020, color: [0.8, 0.1, 0.1],    dust: null,              smoke: true },
+  { id: 10, name: 'Oil',        friction: 0.38, peakSlipScale: 0.9, falloff: 0.15, rollingDrag: 0.000, bump: 0.000, color: [0.06, 0.06, 0.07], dust: null,              smoke: false },   // spilled by a blown engine (world.oil)
 ];
 export const SURF = Object.fromEntries(SURFACES.map((s) => [s.name.replace(' ', ''), s.id]));

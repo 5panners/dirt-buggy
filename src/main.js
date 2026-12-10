@@ -10,6 +10,7 @@ import { Effects } from './render/Effects.js';
 import { Roost } from './render/Roost.js';
 import { Ruts } from './render/Ruts.js';
 import { Exhaust } from './render/Exhaust.js';
+import { Failures } from './render/Failures.js';
 import { CameraRig } from './render/CameraRig.js';
 import { InputManager } from './input/InputManager.js';
 import { VehicleAudio } from './audio/VehicleAudio.js';
@@ -75,6 +76,7 @@ class App {
     this.carView.build(this.vehicle);
     this.effects = new Effects(scene);
     this.exhaust = new Exhaust(scene);
+    this.failures = new Failures(scene);
     this.roost = new Roost(scene);
     this.ruts = new Ruts(scene);
     this.rig = new CameraRig(this.camera, renderer.domElement);
@@ -162,7 +164,7 @@ class App {
   }
 
   // ------------------------------------------------------------------ races
-  get raceSettings() { let s = {}; try { s = JSON.parse(localStorage.getItem('dirtBuggy.race') || '{}'); } catch { /* ignore */ } s = { bots: 10, skill: 2, laps: 5, ...s }; s.bots = Math.max(0, Math.min(MAX_BOTS, s.bots));
+  get raceSettings() { let s = {}; try { s = JSON.parse(localStorage.getItem('dirtBuggy.race') || '{}'); } catch { /* ignore */ } s = { bots: 10, skill: 2, laps: 5, failures: 0.05, oil: 0.5, ...s }; s.bots = Math.max(0, Math.min(MAX_BOTS, s.bots));
     s.cars = Array.from({ length: MAX_BOTS }, (_, i) => (PRESETS.some((p) => p.id === s.cars?.[i]) ? s.cars[i] : 'same'));   // each bot slot's vehicle
     return s; }
   set raceSettings(s) { try { localStorage.setItem('dirtBuggy.race', JSON.stringify(s)); } catch { /* ignore */ } }
@@ -170,7 +172,7 @@ class App {
   /** a race as set in the race panel (Esc; O starts one straight away): each bot in the car picked for its slot, you at the back of the grid, the lights, then laps to the flag */
   startRace() {
     this.endRace(true);
-    const { bots, skill, laps, cars } = this.raceSettings;
+    const { bots, skill, laps, cars, failures, oil } = this.raceSettings;
     const wait = awaitModels(cars.slice(0, bots).filter((id) => id !== 'same').map(vehicleById));
     if (wait && !this._waited) {                          // a bot's car is still downloading: start once it is here (or has failed)
       this.hud.toast('Loading the cars…', 3000);
@@ -178,7 +180,7 @@ class App {
       return;
     }
     this.race = new Race(this.world, this.vehicle, {
-      bots, skill, laps, cars,
+      bots, skill, laps, cars, failures, oil,
       configFor: (id) => DevPanel.savedConfig(vehicleById(id)),         // with any tweaks you have saved for that car
       makeView: (vehicle, color) => { const view = new CarView(this.scene); view.tint = color; view.build(vehicle); return view; },
     });
@@ -202,6 +204,7 @@ class App {
     for (const b of this.race.bots) { b.view.group.removeFromParent(); b.view.blob.removeFromParent(); b.view.pool.removeFromParent(); this.audio.dropVoice(b); }
     this.audio.dropVoice(this.race.player);
     this.race.dispose(); this.race = null;
+    this.world.oil.length = 0;
     if (this.watched) { this.watched = null; this.rig.snap = true; this.rig.trackside = null; }
     this.lights.phase = 'idle'; this.lights.lit = 0;
     this.hud.setRace(null); this.hud.setLights(0, false); this.hud.hideResults();
@@ -280,6 +283,11 @@ class App {
           if (e.type === 'finish' && !e.car.isPlayer && e.place === 1) this.hud.toast(`${e.car.name} wins!`, 2000);
           if (e.type === 'finish' && e.car.isPlayer && e.place === 1 && race.bots.length) { this.trackView.crowd?.win(); this.hud.toast('YOU WIN!', 3000); }
           if (e.type === 'over') this.hud.showResults(race.resultsHtml());
+          if (e.type === 'failure') {
+            this.hud.toast(`${e.car.name}: engine failure${e.car.failed.oil ? ' · oil on track!' : ''}`, 2600);
+            const c = (this.watched?.vehicle || v).body.position, p = e.car.vehicle.body.position, d = Math.hypot(p.x - c.x, p.z - c.z);
+            if (d < 120) this.audio.thump(Math.min(1, 40 / (d + 20)));                // the bang, if it's near enough to hear
+          }
         }
       }
       if (v.body.position.y < -30) this.spawn(this.spawnNames[0]);
@@ -301,6 +309,7 @@ class App {
       const cars = [{ view: this.carView, vehicle: v }];
       if (this.race) for (const b of this.race.bots) cars.push({ view: b.view, vehicle: b.vehicle });
       this.exhaust.update(dt, this.camera, cars);
+      this.failures.update(dt, this.race, this.world);
       this.roost.update(dt, cars);
       this.ruts.update(cars, this.world);
       if (this.trackView.crowd) this.audio.crowd(this.trackView.crowd.update(dt, cars.map((c) => c.vehicle)));

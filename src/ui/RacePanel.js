@@ -1,11 +1,13 @@
-import { BOT_SKILLS } from '../game/BotDriver.js';
+import { BOT_SKILLS, BOT_PARAMS, saveBotSkills, resetBotSkill, resetAllBotSkills } from '../game/BotDriver.js';
 import { BOTS } from '../game/Race.js';
 import { PRESETS } from '../vehicles/presets.js';
 import { RES_SCALES } from '../render/Graphics.js';
 
 export const MAX_BOTS = 10;
 const LAP_CHOICES = [1, 2, 3, 5, 8, 10, 15, 20];
-const TABS = [['race', 'Race'], ['graphics', 'Graphics'], ['engine', 'Engine']];
+const TABS = [['race', 'Race'], ['bots', 'Bot AI'], ['graphics', 'Graphics'], ['engine', 'Engine']];
+const FAIL_CHOICES = [0, 0.02, 0.05, 0.1, 0.2, 0.35, 0.5, 1];
+const OIL_CHOICES = [0, 0.25, 0.5, 0.75, 1];
 const LISTEN = ['Off', 'Idle', '25% revs', '50% revs', '75% revs', 'Redline', 'Rev up & down', 'Throttle blips'];
 
 /** what Listen plays: [revs 0..1, throttle 0..1] at time t (s) */
@@ -26,6 +28,7 @@ const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 /**
  * The Esc panel (or a controller's Start), in three tabs:
  *  Race      how many bots (0-10), their difficulty, the number of laps and the car in each bot's slot, then start
+ *  Bot AI    each difficulty level's driving (pace, braking, mistakes, drifting, starts), engine failures and oil spills
  *  Graphics  time of day (fixed or running), sun and moon brightness, shadow distance, resolution scale
  *  Engine    every setting of the engine sound, with Listen to hear it at set revs while the game is paused
  * Mouse, keyboard (arrows, Enter, Q/E for the tabs) or controller (d-pad or stick, A, LB/RB for the tabs).
@@ -52,7 +55,27 @@ export class RacePanel {
       get: () => PRESETS.find((p) => p.id === carIn(app.raceSettings, i)).short,
       step: (d) => { const s = app.raceSettings; s.cars[i] = CARS[(CARS.indexOf(carIn(s, i)) + d + CARS.length) % CARS.length]; app.raceSettings = s; },
     });
+    // Bot AI tab: the level being edited (starts on the race's difficulty), its settings, and the failure odds for every race
+    this.editLevel = null;
+    const lvl = () => BOT_SKILLS[this.editLevel ?? app.raceSettings.skill];
+    const applied = () => { saveBotSkills(); if (app.race) app.race.setSkill(app.race.settings.skill); };   // running bots pick it up straight away
+    const param = (p, i) => ({
+      head: i === 0 ? 'Driving' : undefined, label: p.label, help: p.help,
+      get: () => p.fmt(lvl()[p.key]), bar: () => (lvl()[p.key] - p.min) / (p.max - p.min),
+      step: (d) => { const L = lvl(); L[p.key] = +clamp(Math.round((L[p.key] + d * p.step) / p.step) * p.step, p.min, p.max).toFixed(4); applied(); },
+    });
+    const pick = (list, v) => { const i = list.findIndex((x) => Math.abs(x - v) < 1e-9); return i < 0 ? list.findIndex((x) => x >= v) : i; };
     this.rows = {
+      bots: [
+        { label: 'Level', get: () => `${lvl().name}${(this.editLevel ?? app.raceSettings.skill) === app.raceSettings.skill ? ' (racing at)' : ''}`, step: (d) => { this.editLevel = ((this.editLevel ?? app.raceSettings.skill) + d + BOT_SKILLS.length) % BOT_SKILLS.length; } },
+        ...BOT_PARAMS.map(param),
+        { head: 'Reliability (every level)', label: 'Engine failures', get: () => { const f = app.raceSettings.failures; return f ? `${Math.round(f * 100)}% chance per bot per race` : 'Off'; },
+          step: (d) => { const s = app.raceSettings; app.raceSettings = { ...s, failures: FAIL_CHOICES[clamp(pick(FAIL_CHOICES, s.failures) + d, 0, FAIL_CHOICES.length - 1)] }; }, bar: () => app.raceSettings.failures },
+        { label: 'Oil spills', hidden: () => !app.raceSettings.failures, get: () => { const o = app.raceSettings.oil; return o ? `${Math.round(o * 100)}% of failures` : 'Never'; },
+          step: (d) => { const s = app.raceSettings; app.raceSettings = { ...s, oil: OIL_CHOICES[clamp(pick(OIL_CHOICES, s.oil) + d, 0, OIL_CHOICES.length - 1)] }; }, bar: () => app.raceSettings.oil },
+        { id: 'reset', button: true, label: () => `Reset ${lvl().name}`, act: () => { resetBotSkill(this.editLevel ?? app.raceSettings.skill); applied(); this.render(); } },
+        { id: 'resetall', button: true, label: () => 'Reset every level', act: () => { resetAllBotSkills(); applied(); this.render(); } },
+      ],
       race: [
         { label: 'Bots', get: () => { const s = app.raceSettings; return s.bots === 0 ? 'None (time trial)' : String(s.bots); }, step: (d) => { const s = app.raceSettings; app.raceSettings = { ...s, bots: clamp(s.bots + d, 0, MAX_BOTS) }; }, bar: () => app.raceSettings.bots / MAX_BOTS },
         { label: 'Difficulty', get: () => BOT_SKILLS[app.raceSettings.skill].name, step: (d) => { const s = app.raceSettings; app.raceSettings = { ...s, skill: (s.skill + d + BOT_SKILLS.length) % BOT_SKILLS.length }; } },
@@ -159,8 +182,9 @@ export class RacePanel {
     const hint = this.tab === 'race'
       ? (race ? `Racing now: ${race.bots.length} bot${race.bots.length === 1 ? '' : 's'}, ${race.laps} laps. Changes apply when you start or restart.` : `Set up a race on ${app.world.map.name}. You drive the ${app.vehicle.config.short} and start at the back; pick a car for each bot below.`)
       : this.tab === 'engine' ? 'Your engine plays as you change things (Listen picks the revs, or Off). Changes are kept in this browser.'
+      : this.tab === 'bots' ? (this.visibleRows[this.sel - 1]?.help ?? 'How each difficulty level drives (changes apply at once, even mid-race), and how often engines blow. Kept in this browser.')
       : 'Changes show straight away and are kept in this browser. Resolution Auto lowers it when the frame rate drops.';
-    this.root.innerHTML = `<div class="rp ${this.tab === 'engine' ? 'compact' : this.tab === 'race' ? 'racing' : ''}">
+    this.root.innerHTML = `<div class="rp ${this.tab === 'engine' || this.tab === 'bots' ? 'compact' : this.tab === 'race' ? 'racing' : ''}">
       <div class="rp-tabs ${this.sel === 0 ? 'sel' : ''}" data-i="0">${TABS.map(([id, name]) => `<button class="tab ${id === this.tab ? 'on' : ''}" data-tab="${id}">${name}</button>`).join('')}</div>
       <p class="hint">${hint}</p>
       ${rows.map((r, k) => {

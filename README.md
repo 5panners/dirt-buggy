@@ -66,6 +66,16 @@ no calibration for this track and learn the car's grip as they drive. `node tool
 headless race (`node tools/race-test.mjs 2 oval rascal mix` with alternating cars).
 Gamepads work too (same default mapping as the Vehicle Sim).
 
+## Bot AI and engine failures
+
+The Esc panel's **Bot AI** tab edits each difficulty level (Rookie, Club, Pro, Alien): pace, braking, inconsistency,
+mistake chance and size, drift chance and start reaction. Changes apply at once, even mid-race, and are kept in the
+browser. It also sets **engine failures** (the chance that each bot's engine blows once in a race, 5% by default) and
+**oil spills** (the share of failures that drop oil). A blown engine pours blue smoke and goes silent; with oil, it leaves
+a trail of slippery stains on the road (the Oil surface) for the rest of the race; the car coasts onto the verge and
+parks there, and shows as OUT in the tower and DNF in the results. `FAIL=0.5 OIL=1 node tools/race-test.mjs 2 gp` checks
+where the failed cars end up.
+
 ## Trees
 
 Every circuit's parkland is oaks and beeches from `src/render/Trees.js` (500 to 1,300 of them, standing alone or in
