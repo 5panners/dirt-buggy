@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { lighting } from './lighting.js';
+import { carEnv } from './carEnv.js';
 
 const KEY = 'dirtBuggy.gfx';
 export const GFX_DEFAULTS = { hour: 14, clock: false, sunMax: 2.4, moonMax: 0.6, shadowDist: 40, resScale: 'auto' };
@@ -134,6 +135,7 @@ export class Graphics {
     app.hemi.intensity = 0.25 + 0.85 * day + s.moonMax * 0.25 * dark + 0.55 * flood;
     app.hemi.color.setRGB(0.89 * day + (0.5 + 0.5 * flood) * dark, 0.94 * day + (0.55 + 0.4 * flood) * dark, 1.0 * day + (0.75 + 0.1 * flood) * dark);
     app.hemi.groundColor.setRGB(0.35 * day + 0.12 * dark, 0.29 * day + 0.1 * dark, 0.19 * day + 0.1 * dark);
+    carEnv.level = 0.07 + 0.93 * day + 0.08 * flood;      // reflections follow the daylight
     lighting.dark = smooth(0.35, 0.85, dark);             // headlights and lamps
     if (app.trackView.lampMat) app.trackView.lampMat.emissiveIntensity = 0.4 + 3.5 * flood;
     // shadow box follows the car

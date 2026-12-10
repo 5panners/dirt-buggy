@@ -79,8 +79,9 @@ const TIRE_KNOBBLY = {
 
 // Added last so the other vehicles keep their places in the list (online play identifies a vehicle by it).
 PRESETS.push(makeVehicle({
-  name: 'Rascal XR Buggy',
+  id: 'rascal', short: 'Rascal', name: 'Rascal XR Buggy', blurb: 'Rear-engined off-road buggy. Feather-light, long-legged over jumps, and happiest going sideways.',
   description: 'Rear-engined, rear-drive off-road buggy: 500 kg with driver, ~185 hp, 5-speed, long-travel coil-overs and knobbly tyres. Soaks up ruts, whoops and jumps, and slides happily on dirt, gravel and sand. No assists.',
+  figures: { drive: 'RWD', hp: 190, kg: 500, sprint: 4.5, top: 169 },     // from tools/sprint-test.mjs, shown on the vehicle panel
   color: 0xd71920, accent: 0xffc20e, style: 'buggy', raceNumber: '4',
   view: { hood: [0.6, 0.2] },
   body: {
@@ -113,3 +114,52 @@ PRESETS.push(makeVehicle({
   aero: { dragCoefficient: 0.75, frontalArea: 1.7, liftCoefFront: 0, liftCoefRear: 0, angularDrag: 0.35 },
   assists: { abs: false, tcs: false, stability: false },
 }));
+
+// Gravel rally tyres: stiffer and less hungry for slip than the buggy's knobblies, better on tarmac, still bite on dirt
+const TIRE_RALLY = { ...TIRE_KNOBBLY, peakFrictionX: 1.16, peakFrictionY: 1.10, peakSlipRatio: 0.11, peakSlipAngle: 8, loadSensitivity: 0.09, nominalLoad: 2900, relaxationLengthY: 0.32, rollingResistance: 0.015, looseDrag: 0.45, surfaceGrip: { Gravel: 1.4, Dirt: 1.4, Grass: 1.6, Sand: 1.35, Snow: 1.25 } };
+
+PRESETS.push(makeVehicle({
+  id: 'delta', short: 'Delta', name: 'Lancia Delta HF Integrale', blurb: 'Turbocharged 4WD rally car. Heavier than the buggy, but it digs in and launches out of every corner.',
+  description: 'Four-wheel-drive Group A rally hatchback: 1,180 kg with driver, 2.0 turbo, about 330 hp, 6-speed, limited-slip differentials front, centre and rear, gravel suspension. No assists.',
+  figures: { drive: '4WD', hp: 331, kg: 1180, sprint: 4.2, top: 194 },
+  color: 0xe9ebee, accent: 0x1b3f8f, style: 'rally', raceNumber: '1',
+  model: { url: 'assets/models/delta.glb', prefix: 'Delta_', brakeMaterial: 'Delta_Taillight', env: 0.6, headlight: 0.18, glowIn: 0.03, noShadow: 'Metal|Detail|Headlight|Taillight|Glass' },
+  view: { hood: [0.66, 0.80] },
+  body: {
+    mass: 1180, cgHeight: 0.46, weightDistFront: 0.55, groundClearance: 0.16,
+    dimensions: { width: 1.77, height: 1.36, length: 3.9 },
+    inertiaScale: { x: 0.85, y: 0.85, z: 0.85 }, bodyFriction: 0.45,
+  },
+  geometry: { wheelbase: 2.48, trackFront: 1.512, trackRear: 1.512 },
+  suspension: {
+    front: { springRate: 38000, bumpDamping: 3300, reboundDamping: 5200, fastBumpThreshold: 0.35, fastBumpFactor: 0.4, restLength: 0.34, travel: 0.21, bumpStopRate: 160000, antiRollBar: 11000, camber: -1.5, camberGain: 9, toe: 0, caster: 7, rollCenterHeight: 0.12 },
+    rear: { springRate: 34000, bumpDamping: 3000, reboundDamping: 4700, fastBumpThreshold: 0.35, fastBumpFactor: 0.4, restLength: 0.34, travel: 0.22, bumpStopRate: 160000, antiRollBar: 15000, camber: -1, camberGain: 7, toe: 0.1, rollCenterHeight: 0.15 },
+    antiDive: 0.2, antiSquat: 0.2,
+  },
+  wheels: { front: { radius: 0.305, width: 0.205, inertia: 0.9 }, rear: { radius: 0.305, width: 0.205, inertia: 0.9 } },
+  // the rear lets go just before the front, so a lift or a dab of handbrake turns it in and the throttle pulls it straight
+  tires: { front: { ...TIRE_RALLY }, rear: { ...TIRE_RALLY, peakFrictionY: 1.06, peakSlipAngle: 9 } },
+  engine: {
+    // off-boost torque; full boost adds 75%: about 440 Nm at 4,000 rpm and 330 hp at 6,000
+    torqueCurve: [[1000, 130], [2000, 175], [3000, 225], [4000, 252], [5000, 246], [6000, 226], [6800, 190], [7400, 150]],
+    idleRPM: 1100, redlineRPM: 7000, limiterRPM: 7300, limiterCutTime: 0.05,
+    inertia: 0.12, engineBrakingTorque: 55, throttleResponse: 16, cylinders: 4, turbo: { maxBoost: 0.75, spoolRate: 5 },
+  },
+  transmission: { gearRatios: [3.0, 2.15, 1.65, 1.33, 1.1, 0.93], reverseRatio: -3.0, finalDrive: 4.6, shiftTime: 0.09, clutchMaxTorque: 750, efficiency: 0.88, autoShiftUpRPM: 6700, autoShiftDownRPM: 3900 },
+  drivetrain: {
+    layout: 'AWD', centerSplitFront: 0.42,
+    frontDiff: { type: 'lsd', preload: 40, powerLock: 0.25, coastLock: 0.1 },
+    rearDiff: { type: 'lsd', preload: 90, powerLock: 0.5, coastLock: 0.3 },
+    centerDiff: { type: 'lsd', preload: 80, powerLock: 0.4, coastLock: 0.2 },
+  },
+  brakes: { maxTorque: 4600, bias: 0.6, handbrakeTorque: 2800 },
+  steering: { maxAngle: 45, ackermann: 0.6, steerSpeed: 5.0, speedSensitivity: 0.7, countersteerAssist: 0.4 },
+  aero: { dragCoefficient: 0.42, frontalArea: 2.0, liftCoefFront: -0.05, liftCoefRear: -0.15, angularDrag: 0.32 },
+  assists: { abs: false, tcs: false, stability: false },
+}));
+
+export const vehicleById = (id) => PRESETS.find((p) => p.id === id) ?? PRESETS[0];
+const VEHICLE_KEY = 'dirtBuggy.vehicle';
+/** the vehicle picked on the opening screen (the Rascal until you pick another) */
+export function savedVehicle() { try { return vehicleById(localStorage.getItem(VEHICLE_KEY)); } catch { return PRESETS[0]; } }
+export function saveVehicle(id) { try { localStorage.setItem(VEHICLE_KEY, id); } catch { /* ignore */ } }

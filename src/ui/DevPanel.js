@@ -1,9 +1,11 @@
-import { PRESETS, deepMerge } from '../vehicles/presets.js';
+import { savedVehicle, deepMerge } from '../vehicles/presets.js';
 import { SURFACES, SURF } from '../world/Surfaces.js';
 
 const get = (o, p) => p.split('.').reduce((a, k) => a?.[k], o);
 const set = (o, p, v) => { const ks = p.split('.'); const last = ks.pop(); ks.reduce((a, k) => a[k], o)[last] = v; };
-const CFG_KEY = 'dirtBuggy.dev.config', SURF_KEY = 'dirtBuggy.dev.surface';
+// each vehicle keeps its own tweaks (the Rascal's under the original key)
+const cfgKey = (id) => (id === 'rascal' ? 'dirtBuggy.dev.config' : `dirtBuggy.dev.config.${id}`), SURF_KEY = 'dirtBuggy.dev.surface';
+const looks = ({ id, short, name, blurb, figures, style, model, view }) => ({ id, short, name, blurb, figures, style, ...(model && { model }), ...(view && { view }) });   // never taken from old saved tweaks
 const SURF_DEFAULTS = structuredClone(SURFACES);
 
 // [label, path(s), min, max, step]. Several paths are set together. Ranges are sized around the Rascal.
@@ -102,36 +104,36 @@ const SURFACE_ITEMS = [
 ];
 
 /**
- * Developer tab (Tab key): live sliders over the buggy's config and the track's dirt, a telemetry readout,
+ * Developer tab (Tab key): live sliders over the car's config and the track's dirt, a telemetry readout,
  * export/import of the config as JSON. Tweaks are kept in localStorage until you reset them.
  */
 export class DevPanel {
   constructor(root, app) {
     this.root = root; this.app = app; this.isOpen = false;
     this.open = new Set(['Chassis', 'Tyres']);
-    this.base = PRESETS[0];
+    this.base = savedVehicle(); this.key = cfgKey(this.base.id);
     this.torqueScale = 1;
-    try { this.torqueScale = JSON.parse(localStorage.getItem(CFG_KEY) || 'null')?.torqueScale ?? 1; } catch { /* ignore */ }
+    try { this.torqueScale = JSON.parse(localStorage.getItem(this.key) || 'null')?.torqueScale ?? 1; } catch { /* ignore */ }
   }
 
   /** the car's config at startup: the preset with any saved tweaks; also restores saved surface values */
   static savedConfig() {
-    let cfg = structuredClone(PRESETS[0]);
+    const base = savedVehicle(); let cfg = structuredClone(base);
     try {
-      const s = JSON.parse(localStorage.getItem(CFG_KEY) || 'null');
-      if (s) cfg = deepMerge(PRESETS[0], s.config);
+      const s = JSON.parse(localStorage.getItem(cfgKey(base.id)) || 'null');
+      if (s) cfg = { ...deepMerge(base, s.config), ...looks(base) };
       const surf = JSON.parse(localStorage.getItem(SURF_KEY) || 'null');
       if (surf) for (const [name, vals] of Object.entries(surf)) Object.assign(SURFACES[SURF[name]], vals);
     } catch { /* ignore bad storage */ }
     return cfg;
   }
-  get tweaked() { try { return !!localStorage.getItem(CFG_KEY) || !!localStorage.getItem(SURF_KEY); } catch { return false; } }
+  get tweaked() { try { return !!localStorage.getItem(this.key) || !!localStorage.getItem(SURF_KEY); } catch { return false; } }
 
   toggle() { this.isOpen = !this.isOpen; this.root.classList.toggle('open', this.isOpen); if (this.isOpen) this.render(); else document.activeElement?.blur?.(); }
 
   _save() {
     try {
-      localStorage.setItem(CFG_KEY, JSON.stringify({ config: this.app.vehicle.config, torqueScale: this.torqueScale }));
+      localStorage.setItem(this.key, JSON.stringify({ config: this.app.vehicle.config, torqueScale: this.torqueScale }));
       const surf = {};
       for (const s of SURFACES) { const d = SURF_DEFAULTS[s.id]; const ch = {}; for (const [, k] of SURFACE_ITEMS) if (s[k] !== d[k]) ch[k] = s[k]; if (Object.keys(ch).length) surf[s.name.replace(' ', '')] = ch; }
       if (Object.keys(surf).length) localStorage.setItem(SURF_KEY, JSON.stringify(surf)); else localStorage.removeItem(SURF_KEY);
@@ -146,7 +148,7 @@ export class DevPanel {
   }
 
   resetAll() {
-    try { localStorage.removeItem(CFG_KEY); localStorage.removeItem(SURF_KEY); } catch { /* ignore */ }
+    try { localStorage.removeItem(this.key); localStorage.removeItem(SURF_KEY); } catch { /* ignore */ }
     SURF_DEFAULTS.forEach((d, i) => Object.assign(SURFACES[i], d));
     this.torqueScale = 1;
     const v = this.app.vehicle, assists = v.assists;
@@ -154,7 +156,7 @@ export class DevPanel {
     this.app.race?.syncSpec();
     this.app.carView.build(v);
     this.render();
-    this.app.hud.toast('Physics reset to the Rascal defaults');
+    this.app.hud.toast(`Physics reset to the ${this.base.short} defaults`);
   }
 
   _slider(label, cur, baseVal, min, max, step, onInput) {
@@ -187,7 +189,7 @@ export class DevPanel {
     this.root.innerHTML = '';
     const p = document.createElement('div'); p.className = 'dev';
     p.innerHTML = `<div class="head"><h2>Developer</h2><button data-x="close">Close (Tab)</button></div>
-      <p class="hint">Changes apply live and are kept in this browser. Yellow = changed from the Rascal default; double-click a slider to reset it.</p>
+      <p class="hint">Changes apply live and are kept in this browser. Yellow = changed from the ${this.base.short} default; double-click a slider to reset it.</p>
       <pre class="telemetry" id="devTelemetry"></pre>`;
     // assists
     const as = document.createElement('div'); as.className = 'toggles';

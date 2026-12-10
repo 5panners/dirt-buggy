@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { OFF_ROAD } from './offroad.js';
 
 // Roost: the sand, turf and stones an off-road buggy's rear tyres throw up when they spin on loose ground. The amount
 // and the speed it leaves at both follow the wheelspin (how much faster the tyre surface moves than the ground under it).
@@ -78,11 +79,11 @@ export class Roost {
     for (; owed.grit >= 1; owed.grit--) emit(false);
   }
 
-  /** cars: [{ vehicle }] — only buggies throw a roost */
+  /** cars: [{ vehicle }] — off-road cars throw a roost from their driven wheels */
   update(dt, cars) {
     this.material.uniforms.scale.value = innerHeight * Math.min(devicePixelRatio, 2) * 0.85;
     if (dt <= 0) return;
-    for (const { vehicle } of cars) if (vehicle.config.style === 'buggy') for (const w of vehicle.wheels) if (w.axle === 'rear') this._spray(w, dt);
+    for (const { vehicle } of cars) if (OFF_ROAD.has(vehicle.config.style)) for (const w of vehicle.wheels) if (w.axle === 'rear' || vehicle.config.drivetrain.layout === 'AWD') this._spray(w, dt);
     this.points.visible = this.alive > 0;                        // nothing in the air: nothing to draw
     if (!this.alive) return;
     const P = this.pos, V = this.vel, C = this.col, L = this.life, hang = Math.exp(-dt * 2.4), fly = Math.exp(-dt * 0.9);

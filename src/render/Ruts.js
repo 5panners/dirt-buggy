@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { OFF_ROAD } from './offroad.js';
 
 // Ruts: the tracks an off-road buggy's tyres press into loose ground. A ribbon follows each wheel, shaded as a
 // trench (dark walls, tread blocks, a raised lip each side). It modulates the ground beneath it (below mid-grey darkens,
@@ -95,8 +96,8 @@ export class Ruts {
     this.geo.setDrawRange(0, this.used * 6);
   }
 
-  /** cars: [{ vehicle }] — only buggies cut ruts */
+  /** cars: [{ vehicle }] — off-road cars cut ruts */
   update(cars, world) {
-    for (const { vehicle } of cars) if (vehicle.config.style === 'buggy') for (const w of vehicle.wheels) this._wheel(w, world);
+    for (const { vehicle } of cars) if (OFF_ROAD.has(vehicle.config.style)) for (const w of vehicle.wheels) this._wheel(w, world);
   }
 }

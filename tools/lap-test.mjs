@@ -1,13 +1,13 @@
-// Headless check: a simple pursuit driver takes the Rascal round a circuit for a few laps.
-//   node tools/lap-test.mjs [circuit id: oval | gp | ardenne | corkscrew]
+// Headless check: a simple pursuit driver takes a vehicle round a circuit for a few laps.
+//   node tools/lap-test.mjs [circuit id: oval | gp | ardenne | corkscrew] [vehicle id: rascal | delta]
 import { World } from '../src/world/World.js';
 import { circuitById } from '../src/world/circuits.js';
 import { Vehicle } from '../src/physics/Vehicle.js';
 import { Vec3 } from '../src/physics/math.js';
-import { PRESETS } from '../src/vehicles/presets.js';
+import { vehicleById } from '../src/vehicles/presets.js';
 import { LapTimer } from '../src/game/LapTimer.js';
 
-const DT = 1 / 600, map = circuitById(process.argv[2] ?? 'oval'), world = new World(map), car = new Vehicle(structuredClone(PRESETS[0]), world), lap = new LapTimer(world);
+const DT = 1 / 600, map = circuitById(process.argv[2] ?? 'oval'), world = new World(map), car = new Vehicle(structuredClone(vehicleById(process.argv[3])), world), lap = new LapTimer(world);
 const sp = world.spawnPoints()['Start line'];
 car.reset(new Vec3(sp.x, world.heightAt(sp.x, sp.z) + car.config.body.cgHeight + 0.25, sp.z), sp.yaw);
 const T = world.track, M = T.length;

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { batchStatic } from './batch.js';
 import { lighting } from './lighting.js';
+import { carEnv } from './carEnv.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 // glTF car models, loaded once per URL and cloned per build
@@ -28,6 +29,7 @@ export class CarView {
     this.pool = new THREE.Mesh(new THREE.PlaneGeometry(1, 1, 14, 38), new THREE.MeshBasicMaterial({ map: poolTexture(), transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false, color: 0xfff0cc, polygonOffset: true, polygonOffsetFactor: -5, polygonOffsetUnits: -5 }));
     this.pool.rotation.order = 'YXZ'; this.pool.rotation.x = -Math.PI / 2; this.pool.renderOrder = 3; this.pool.frustumCulled = false; this.pool.visible = false;
     scene.add(this.pool);
+    this.envMats = [];             // materials with sky reflections
     this.headMats = [];            // the lamps' materials: they glow when the light goes
   }
 
@@ -37,7 +39,7 @@ export class CarView {
     this.vehicle = vehicle;
     this.blob.scale.set(W * 1.3, L * 1.15, 1);
     this.pool.scale.set(14, 38, 1);
-    this.headMats = [];
+    this.headMats = []; this.envMats = [];
     const paint = new THREE.MeshStandardMaterial({ color: this.tint ?? cfg.color, metalness: 0.4, roughness: 0.35 });
     const dark = new THREE.MeshStandardMaterial({ color: 0x151515, roughness: 0.6 });
     const glass = new THREE.MeshStandardMaterial({ color: 0x1a2633, metalness: 0.6, roughness: 0.08 });
@@ -206,17 +208,17 @@ export class CarView {
     });
 
     // brake lights: drive the model's taillight material (cloned per car)
-    const brakeName = vehicle.config.model.brakeMaterial;
+    const brakeName = vehicle.config.model.brakeMaterial, noShadow = vehicle.config.model.noShadow ? new RegExp(vehicle.config.model.noShadow) : null;
     root.traverse((o) => {
       if (!o.isMesh) return;
-      o.castShadow = !o.material.transparent && !SKIP_SHADOW.test(`${o.name} ${o.parent?.name ?? ''}`); o.receiveShadow = true;   // small trim, decals, glass and the cabin cast no shadow: fewer draws in the shadow pass
+      o.castShadow = !o.material.transparent && !SKIP_SHADOW.test(`${o.name} ${o.parent?.name ?? ''}`) && !noShadow?.test(o.material.name); o.receiveShadow = true;   // small trim, decals, glass and the cabin cast no shadow: fewer draws in the shadow pass
       // opponent cars: recolour the model's paint (cloned so the player's car keeps its colour)
       if (this.tint !== undefined && /paint/i.test(o.material.name)) {
         if (!this._tintMat || this._tintMat.name !== o.material.name) { this._tintMat = o.material.clone(); this._tintMat.color.setHex(this.tint); }
         o.material = this._tintMat;
       }
       if (/headlight/i.test(o.material.name)) {                       // the model's lamp glass: its own copy per car, driven by the time of day
-        if (!this._headMat) { this._headMat = o.material.clone(); this._headMat.userData.base = o.material.emissiveIntensity ?? 0.4; this._headMat.emissive.set(0xfff2d0); }
+        if (!this._headMat) { this._headMat = o.material.clone(); this._headMat.userData.base = vehicle.config.model.headlight ?? o.material.emissiveIntensity ?? 0.4; this._headMat.emissive.set(0xfff2d0); }
         o.material = this._headMat; if (!this.headMats.includes(this._headMat)) this.headMats.push(this._headMat);
       }
       if (brakeName && o.material.name === brakeName) {
@@ -226,7 +228,15 @@ export class CarView {
     });
     for (const n of [...wheels, ...calipers]) n?.traverse((o) => { if (o.isMesh) { o.castShadow = !/caliper/i.test(n.name); o.receiveShadow = true; } });
     // without an environment map, fully metallic PBR surfaces (rims, discs) render near-black
-    if (!this.scene.environment) {
+    const env = vehicle.config.model.env;                            // models that ask for it get sky reflections instead
+    if (env) {
+      const seen = new Set();
+      for (const n of [root, ...wheels, ...calipers]) n?.traverse((o) => {
+        if (!o.isMesh || seen.has(o.material)) return;
+        seen.add(o.material); for (const k of ['map', 'normalMap']) if (o.material[k]) o.material[k].anisotropy = 8;
+        if (carEnv.apply(o.material, env)) this.envMats.push(o.material);
+      });
+    } else if (!this.scene.environment) {
       const softened = new Map();
       for (const n of [root, ...wheels, ...calipers]) n?.traverse((o) => {
         if (!o.isMesh || o.material.metalness <= 0.5) return;
@@ -756,7 +766,8 @@ export class CarView {
       }
       for (const bb of sides) {
         if (!bb) continue;
-        const s = new THREE.Sprite(glowMaterial()); s.position.set((bb.x0 + bb.x1) / 2, (bb.y0 + bb.y1) / 2, bb.z0 - 0.08);
+        const s = new THREE.Sprite(glowMaterial()); const wrap = this.vehicle.config.model?.glowIn ?? 0, mx = (bb.x0 + bb.x1) / 2;   // lamps that wrap round the corner glow from their rear face
+        s.position.set(mx - Math.sign(mx) * wrap, (bb.y0 + bb.y1) / 2, bb.z0 - (wrap ? 0.03 : 0.08));
         s.scale.setScalar(Math.max(0.9, W * 0.65)); s.renderOrder = 4; glow.add(s);
       }
     });
@@ -794,6 +805,7 @@ export class CarView {
         pg.needsUpdate = true;
       }
     }
+    for (const m of this.envMats) m.envMapIntensity = m.userData.env * carEnv.level;
     vehicle.wheels.forEach((w, i) => {
       const g = this.wheelGroups[i];
       const len = w.susp.restLength - Math.min(w.compression, w.susp.travel);
@@ -872,7 +884,10 @@ function glowMaterial() {
     g.fillStyle = grad; g.fillRect(0, 0, 128, 128);
     _glowTex = new THREE.CanvasTexture(c); _glowTex.colorSpace = THREE.SRGBColorSpace;
   }
-  return new THREE.SpriteMaterial({ map: _glowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false, opacity: 0 });
+  const m = new THREE.SpriteMaterial({ map: _glowTex, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false, opacity: 0 });
+  // seen from behind it is depth-tested 0.7 m nearer than it is, so the bodywork round the lamp can't slice the glow along a straight line
+  m.onBeforeCompile = (sh) => { sh.vertexShader = sh.vertexShader.replace('#include <logdepthbuf_vertex>', 'vec4 nearer = projectionMatrix * (mvPosition + vec4(0.0, 0.0, 0.7 * smoothstep(-0.1, 0.4, -normalize(modelViewMatrix[2].xyz).z), 0.0)); gl_Position.z = nearer.z / nearer.w * gl_Position.w;\n#include <logdepthbuf_vertex>'); };
+  return m;
 }
 
 function blobTexture() {

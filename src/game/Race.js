@@ -3,7 +3,7 @@ import { BotDriver, BOT_SKILLS, collideCars } from './BotDriver.js';
 import { gridSlots } from './RaceStart.js';
 import { LapTimer } from './LapTimer.js';
 
-// 14 opponents, each in its own colour; every one drives a Rascal with exactly your setup
+// 14 opponents, each in its own colour; every one drives your car with exactly your setup
 export const BOTS = [
   ['Blaze', 0x1e88e5], ['Moss', 0x43a047], ['Rusty', 0xfb8c00], ['Violet', 0x8e24aa], ['Sunny', 0xfdd835], ['Splash', 0x00acc1], ['Rosa', 0xe91e63],
   ['Coal', 0x37474f], ['Snowy', 0xeceff1], ['Lime', 0xc0ca33], ['Cocoa', 0x795548], ['Navy', 0x283593], ['Coral', 0xff7043], ['Mint', 0x26a69a],

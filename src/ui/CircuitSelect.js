@@ -1,8 +1,11 @@
 import { CIRCUITS } from '../world/circuits.js';
 import { LapTimer } from '../game/LapTimer.js';
+import { PRESETS, savedVehicle, saveVehicle } from '../vehicles/presets.js';
+import { Showroom } from './Showroom.js';
 
 const KEY = 'dirtBuggy.circuit';
-export const bestLapKey = (id) => `dirtBuggy.best.${id}`;
+/** best laps are kept per circuit and vehicle (the Rascal's under the original key) */
+export const bestLapKey = (id, vehicle = 'rascal') => `dirtBuggy.best.${id}${vehicle === 'rascal' ? '' : `.${vehicle}`}`;
 export function lastCircuit() { try { return localStorage.getItem(KEY); } catch { return null; } }
 
 // all outlines share one scale, so a short track looks short next to a long one: the box fits the biggest
@@ -27,21 +30,25 @@ function outline(map) {
 }
 
 /**
- * The opening screen: a card per circuit with its outline (all to the same scale), length, bends, surface, humps and
- * your best lap there. Click a card, or ←/→ and Enter, or a controller's d-pad / stick and A. The last circuit you
- * picked is preselected.
+ * The opening screen: the vehicle panel (a turntable, the cars to pick from and their figures), then a card per circuit with its outline (all to the same scale), length, bends, surface, humps and
+ * your best lap there in that car. ↑/↓ changes the car and ←/→ the circuit (or a controller's d-pad / stick), Enter or A
+ * drives; or click a car, then a circuit. The last car and circuit you picked are preselected.
  */
 export class CircuitSelect {
   constructor(root, onPick) {
     this.root = root; this.onPick = onPick; this.done = false;
     const last = lastCircuit();
     this.sel = Math.max(0, CIRCUITS.findIndex((c) => c.id === last));
+    this.car = PRESETS.indexOf(savedVehicle());
     this.render();
+    try { this.room = new Showroom(this.root.querySelector('.garage canvas')); this.room.show(PRESETS[this.car]); } catch (e) { console.warn('No showroom:', e); }
     this._key = (e) => {
       if (this.done) return;
       const k = e.code;
       if (k === 'ArrowLeft' || k === 'KeyA') this.move(-1);
       else if (k === 'ArrowRight' || k === 'KeyD') this.move(1);
+      else if (k === 'ArrowUp' || k === 'KeyW') this.moveCar(-1);
+      else if (k === 'ArrowDown' || k === 'KeyS') this.moveCar(1);
       else if (k === 'Enter' || k === 'Space') this.pick();
       else return;
       e.preventDefault();
@@ -54,12 +61,19 @@ export class CircuitSelect {
 
   move(d) { this.sel = (this.sel + d + CIRCUITS.length) % CIRCUITS.length; this.render(); }
 
+  moveCar(d) { this.pickCar((this.car + d + PRESETS.length) % PRESETS.length); }
+  pickCar(i) {
+    if (this.done || i === this.car) return;
+    this.car = i; saveVehicle(PRESETS[i].id); this.room?.show(PRESETS[i]); this.render();
+  }
+
   pick(i = this.sel) {
     if (this.done) return;
     this.done = true; this.sel = i;
     const map = CIRCUITS[i];
     try { localStorage.setItem(KEY, map.id); } catch { /* ignore */ }
     removeEventListener('keydown', this._key);
+    this.room?.dispose();
     this.root.querySelector('.cards').classList.add('chosen');
     this.render();
     this.onPick(map);
@@ -68,12 +82,23 @@ export class CircuitSelect {
   _pad() {
     const pad = [...(navigator.getGamepads?.() || [])].find((p) => p && p.connected);
     if (!pad) return;
-    const b = (i) => !!pad.buttons[i]?.pressed, ax = pad.axes[0] ?? 0;
-    const dir = b(14) || ax < -0.6 ? -1 : b(15) || ax > 0.6 ? 1 : 0, a = b(0) || b(9);
-    if (this._held) { if (!dir && !a) this._held = false; return; }
+    const b = (i) => !!pad.buttons[i]?.pressed, ax = pad.axes[0] ?? 0, ay = pad.axes[1] ?? 0;
+    const dir = b(14) || ax < -0.6 ? -1 : b(15) || ax > 0.6 ? 1 : 0, a = b(0) || b(9), car = b(12) || ay < -0.6 ? -1 : b(13) || ay > 0.6 ? 1 : 0;
+    if (this._held) { if (!dir && !car && !a) this._held = false; return; }
     if (dir !== this._dir) { this._dir = dir; if (dir) this.move(dir); }
+    if (car !== this._car) { this._car = car; if (car) this.moveCar(car); }
     if (a && !this._a) this.pick();
     this._a = a;
+  }
+
+  /** the vehicle panel: a button per car, and the chosen one's figures (a full bar is the best of them, so the lightest and quickest) */
+  _garage() {
+    const v = PRESETS[this.car], el = this.root.querySelector('.spec');
+    const bars = [['Power', 'hp', (f) => f.hp], ['Weight', 'kg', (f) => f.kg, true], ['0–100 on dirt', 's', (f) => f.sprint, true], ['Top speed', 'km/h', (f) => f.top]];
+    el.innerHTML = `<div class="picks" role="radiogroup" aria-label="Vehicle">${PRESETS.map((p, i) => `<button role="radio" aria-checked="${i === this.car}" class="${i === this.car ? 'sel' : ''}" data-v="${i}"><b>${p.short}</b><span>${p.figures.drive}</span></button>`).join('')}</div>
+      <h2>${v.name}</h2><p class="blurb">${v.blurb}</p>
+      ${bars.map(([label, unit, get, low]) => { const all = PRESETS.map((p) => get(p.figures)), x = get(v.figures), k = low ? Math.min(...all) / x : x / Math.max(...all); return `<div class="bar"><span>${label}</span><i><em style="width:${(k * 100).toFixed(0)}%"></em></i><b>${x.toLocaleString('en')} ${unit}</b></div>`; }).join('')}`;
+    el.querySelectorAll('[data-v]').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); b.blur(); this.pickCar(+b.dataset.v); }; });
   }
 
   render() {
@@ -81,14 +106,18 @@ export class CircuitSelect {
     if (!cards) {
       this.root.innerHTML = `
         <h1>DIRT <span>BUGGY</span></h1>
-        <p class="sub">Rascal XR · choose a circuit</p>
+        <div class="garage">
+          <div class="stage"><canvas aria-label="The chosen vehicle on a turntable; drag to spin it"></canvas></div>
+          <div class="spec"></div>
+        </div>
         <div class="cards"></div>
-        <p id="loadStatus">← → choose · Enter, A or click to drive</p>
+        <p id="loadStatus">↑ ↓ vehicle · ← → circuit · Enter, A or click a circuit to drive</p>
         <p class="hint">W/S throttle & brake · A/D steer · Space handbrake · C camera · Esc race & graphics · R reset · Tab developer · H help</p>`;
       cards = this.root.querySelector('.cards');
     }
+    this._garage();
     cards.innerHTML = CIRCUITS.map((m, i) => {
-      let best = null; try { best = +localStorage.getItem(bestLapKey(m.id)) || null; } catch { /* ignore */ }
+      let best = null; try { best = +localStorage.getItem(bestLapKey(m.id, PRESETS[this.car].id)) || null; } catch { /* ignore */ }
       const humps = m.humps.length ? `${m.humps.length} hump${m.humps.length > 1 ? 's' : ''}` : 'no humps';
       return `<button class="card ${i === this.sel ? 'sel' : ''}" data-i="${i}" style="--acc:${m.accent}">
         <div class="map">${outline(m)}</div>

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { OFF_ROAD } from './offroad.js';
 
 /** Tyre smoke / dust particles and skid marks, driven from per-wheel physics state. */
 export class Effects {
@@ -88,7 +89,7 @@ export class Effects {
   }
 
   update(dt, vehicle) {
-    const sp = vehicle.speed, offRoad = vehicle.config.style === 'buggy';   // the buggy has its own ruts and roost
+    const sp = vehicle.speed, offRoad = OFF_ROAD.has(vehicle.config.style);   // these have their own ruts and roost
     vehicle.wheels.forEach((w, i) => {
       const t = w.tire;
       if (!w.contact || !w.surface) { this.last[i] = null; return; }

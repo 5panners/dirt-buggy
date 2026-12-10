@@ -5,6 +5,7 @@ import { Vec3 } from './physics/math.js';
 import { LapTimer } from './game/LapTimer.js';
 import { TrackView } from './render/TrackView.js';
 import { CarView } from './render/CarView.js';
+import { carEnv } from './render/carEnv.js';
 import { Effects } from './render/Effects.js';
 import { Roost } from './render/Roost.js';
 import { Ruts } from './render/Ruts.js';
@@ -27,14 +28,14 @@ const MAX_STEPS_PER_FRAME = 60;
 
 class App {
   constructor() {
-    // the opening screen: pick a circuit, then the world is built for it (Esc > Change circuit comes back here)
+    // the opening screen: pick a vehicle and a circuit, then the world is built for it (Esc > Change circuit comes back here)
     this.select = new CircuitSelect(document.getElementById('loading'), (map) => {
       document.getElementById('loadStatus').textContent = `Grading ${map.name}…`;
       setTimeout(() => this.init(map), 30);
     });
   }
 
-  /** back to the circuit cards (a fresh page, so the old world's memory is all freed) */
+  /** back to the vehicle and circuit screen (a fresh page, so the old world's memory is all freed) */
   changeCircuit() { location.reload(); }
 
   init(map) {
@@ -47,6 +48,7 @@ class App {
     renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     document.getElementById('app').append(renderer.domElement);
+    carEnv.init(renderer);                                // what glossy cars reflect
     const scene = this.scene = new THREE.Scene();
     this.camera = new THREE.PerspectiveCamera(62, innerWidth / innerHeight, 0.25, 6000);
     addEventListener('resize', () => { this.camera.aspect = innerWidth / innerHeight; this.camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); });
@@ -63,8 +65,8 @@ class App {
     scene.add(sun, sun.target);
     this.trackView = new TrackView(this.world, scene);
 
-    // ---- the buggy
-    this.vehicle = new Vehicle(DevPanel.savedConfig(), this.world);   // the Rascal, with any tweaks saved from the developer tab
+    // ---- the car
+    this.vehicle = new Vehicle(DevPanel.savedConfig(), this.world);   // the vehicle picked on the opening screen, with any tweaks saved from the developer tab
     this.carView = new CarView(scene);
     this.carView.build(this.vehicle);
     this.effects = new Effects(scene);
@@ -127,7 +129,7 @@ class App {
   /** a new best valid lap on this circuit is kept for its card */
   _saveBest() {
     const l = this.lap.last; if (!l?.valid) return;
-    try { const k = bestLapKey(this.world.map.id), old = +localStorage.getItem(k) || Infinity; if (l.time < old) localStorage.setItem(k, l.time.toFixed(3)); } catch { /* ignore */ }
+    try { const k = bestLapKey(this.world.map.id, this.vehicle.config.id), old = +localStorage.getItem(k) || Infinity; if (l.time < old) localStorage.setItem(k, l.time.toFixed(3)); } catch { /* ignore */ }
   }
 
   currentYaw() { const f = this.vehicle.body.localDir(new Vec3(0, 0, 1), new Vec3()); return Math.atan2(f.x, f.z); }
@@ -159,7 +161,7 @@ class App {
   get raceSettings() { let s = {}; try { s = JSON.parse(localStorage.getItem('dirtBuggy.race') || '{}'); } catch { /* ignore */ } s = { bots: 10, skill: 2, laps: 5, ...s }; s.bots = Math.max(0, Math.min(MAX_BOTS, s.bots)); return s; }
   set raceSettings(s) { try { localStorage.setItem('dirtBuggy.race', JSON.stringify(s)); } catch { /* ignore */ } }
 
-  /** a race as set in the race panel (Esc; O starts one straight away): bots in Rascals with your setup, you at the back of the grid, the lights, then laps to the flag */
+  /** a race as set in the race panel (Esc; O starts one straight away): bots in your car with your setup, you at the back of the grid, the lights, then laps to the flag */
   startRace() {
     this.endRace(true);
     const { bots, skill, laps } = this.raceSettings;
