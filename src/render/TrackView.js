@@ -2,7 +2,8 @@ import * as THREE from 'three';
 import { makeForest } from './Trees.js';
 import { Crowd } from './Crowd.js';
 import { SURFACES, SURF } from '../world/Surfaces.js';
-import { valueNoise } from '../world/noise.js';
+import { valueNoise, fbm } from '../world/noise.js';
+const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 
 /** a tiling greyscale noise texture used as surface detail */
 function noiseTexture(size = 256, contrast = 0.3, base = 0.88) {
@@ -32,12 +33,13 @@ export class TrackView {
   constructor(world, scene) {
     this.world = world; this.scene = scene;
     this._sky();
-    this._ground();
     this._walls();
     this._startLine();
     this._kerbs();
     this._boards();
     this._grandstand();
+    this._planTrees();                                          // before the ground, which darkens under them
+    this._ground();
     this._lightsAndTrees();
   }
 
@@ -59,7 +61,16 @@ export class TrackView {
     // and cut into 70 m tiles, so the tiles behind the camera are culled. Normals come from the heightfield itself, so
     // tile edges match exactly.
     const w = this.world, n = w.n, half = w.half, res = w.res, S = 2, m = Math.floor((n - 1) / S) + 1;
-    const H = new Float32Array(m * m), C = new Float32Array(m * m * 3);
+    const H = new Float32Array(m * m), C = new Float32Array(m * m * 3), under = new Float32Array(m * m);
+    // how much each ground point is under a tree's crown: darkest at the trunk, fading out a little past the crown's edge
+    for (const t of this.trees) {
+      const rad = (t.kind === 'oak' ? 14 : 11) * t.scale, gi = (t.x + half) / (S * res), gj = (t.z + half) / (S * res), cells = Math.ceil(rad / (S * res));
+      for (let j = Math.max(0, Math.floor(gj - cells)); j <= Math.min(m - 1, Math.ceil(gj + cells)); j++) for (let i = Math.max(0, Math.floor(gi - cells)); i <= Math.min(m - 1, Math.ceil(gi + cells)); i++) {
+        const x = i * S * res - half, z = j * S * res - half, d = Math.hypot(x - t.x, z - t.z) / (rad * (1 + 0.25 * valueNoise(x * 0.4, z * 0.4)));
+        const q = j * m + i; under[q] = Math.min(0.9, under[q] + 0.85 * (1 - smooth(0.25, 1, d)));   // overlapping crowns darken more
+      }
+    }
+
     for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) {
       const k = j * S * n + i * S, x = i * S * res - half, z = j * S * res - half, q = j * m + i;
       H[q] = w.height[k];
@@ -78,8 +89,15 @@ export class TrackView {
         const f = 1 - 0.22 * groove + 0.12 * cushion + nz * 0.25;
         r = 0.52 * f; g = 0.30 * f; b = 0.18 * f * 0.98;
       } else if (sid === SURF.Grass) {
-        const f = 1 + nz * 0.35;
-        r = 0.26 * f; g = 0.43 * f; b = 0.17 * f;
+        // muted parkland grass: broad lush and dry swathes, smaller patches, and darker, thinner grass under the trees
+        const lush = smooth(-0.35, 0.45, fbm(x * 0.011 + 31, z * 0.011, 3)), dry = smooth(0.05, 0.6, fbm(x * 0.017 - 70, z * 0.017 + 12, 3));
+        const patch = valueNoise(x * 0.05 + 9, z * 0.05) * 0.5 + valueNoise(x * 0.13, z * 0.13 - 4) * 0.3, f = 1 + nz * 0.22 + patch * 0.2;
+        r = 0.24; g = 0.33; b = 0.165;
+        r += (0.165 - r) * lush; g += (0.265 - g) * lush; b += (0.12 - b) * lush;
+        r += (0.36 - r) * dry * 0.8; g += (0.355 - g) * dry * 0.8; b += (0.195 - b) * dry * 0.8;
+        const u = under[q];
+        r += (0.13 - r) * u; g += (0.135 - g) * u; b += (0.07 - b) * u;   // worn, shaded: darker and browner
+        r *= f; g *= f; b *= f;
       }
       C[q * 3] = r; C[q * 3 + 1] = g; C[q * 3 + 2] = b;
     }
@@ -114,7 +132,7 @@ export class TrackView {
       this.scene.add(mesh);
     }
     // a wide flat plain out to the horizon so the world doesn't end at the edge of the heightfield
-    const plain = new THREE.Mesh(new THREE.RingGeometry(half * 0.95, 2800, 64, 1), new THREE.MeshStandardMaterial({ color: 0x3e6427, roughness: 1 }));
+    const plain = new THREE.Mesh(new THREE.RingGeometry(half * 0.95, 2800, 64, 1), new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(0.2, 0.27, 0.14), roughness: 1, map: noiseTexture() }));   // the grass's average (linear, as the vertex colours are)
     plain.rotation.x = -Math.PI / 2; plain.position.y = -0.6;
     this.scene.add(plain);
   }
@@ -360,25 +378,10 @@ export class TrackView {
     this.scene.add(new THREE.Mesh(sg, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95, side: THREE.DoubleSide })));
   }
 
-  _lightsAndTrees() {
-    const w = this.world, M = w.track.length;
-    const steel = new THREE.MeshStandardMaterial({ color: 0x8a8f96, metalness: 0.6, roughness: 0.45 });
-    const lamp = this.lampMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff3cc, emissiveIntensity: 0.6 });
-    for (let k = 0; k < 8; k++) {
-      const s = w.track[Math.round((k + 0.5) * M / 8) % M], off = s.w / 2 + w.map.outerWall + 10;
-      const x = s.x + s.rx * off, z = s.z + s.rz * off, y = w.heightAt(x, z);
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.4, 26, 8), steel); pole.position.set(x, y + 13, z); pole.castShadow = true;
-      // a floodlight: a dark housing with the lit lens on its front, canted steeply down at the track (no roll)
-      const head = new THREE.Group(); head.position.set(x, y + 26, z);
-      head.rotation.order = 'YXZ'; head.rotation.y = Math.atan2(s.x - x, s.z - z); head.rotation.x = 1.05;
-      const lens = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.8, 0.2), lamp); lens.position.z = 0.15;
-      const housing = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.2, 0.9), steel); housing.position.z = -0.4;
-      const visor = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.12, 0.7), steel); visor.position.set(0, 1.15, 0.2);
-      head.add(housing, lens, visor);
-      this.scene.add(pole, head);
-    }
+  /** where the trees go (planted in _lightsAndTrees; the ground darkens under them) */
+  _planTrees() {
     // trees round the outside, beyond the fence; a few in the infield: oaks and beeches, mostly in loose groups like parkland
-    const trees = [];
+    const w = this.world, trees = this.trees = [];
     const ok = (x, z) => { const info = w.trackInfo(x, z); return Math.abs(x) < w.half - 4 && Math.abs(z) < w.half - 4 && (info.index < 0 || info.dist > w.track[info.index].w / 2 + 14) && !this._inStand(x, z); };
     const R = w.map.R, Hs = (w.map.straight ?? 300) / 2;
     const nTrees = Math.round(600 * Math.min(2.2, (w.size / 560) ** 2));
@@ -396,6 +399,25 @@ export class TrackView {
         plant(x + Math.cos(a) * d, z + Math.sin(a) * d, Math.random() < 0.7 ? kind : kind === 'oak' ? 'beech' : 'oak');
       }
     }
-    this.scene.add(makeForest(trees));
+  }
+
+  _lightsAndTrees() {
+    const w = this.world, M = w.track.length;
+    const steel = new THREE.MeshStandardMaterial({ color: 0x8a8f96, metalness: 0.6, roughness: 0.45 });
+    const lamp = this.lampMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff3cc, emissiveIntensity: 0.6 });
+    for (let k = 0; k < 8; k++) {
+      const s = w.track[Math.round((k + 0.5) * M / 8) % M], off = s.w / 2 + w.map.outerWall + 10;
+      const x = s.x + s.rx * off, z = s.z + s.rz * off, y = w.heightAt(x, z);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.4, 26, 8), steel); pole.position.set(x, y + 13, z); pole.castShadow = true;
+      // a floodlight: a dark housing with the lit lens on its front, canted steeply down at the track (no roll)
+      const head = new THREE.Group(); head.position.set(x, y + 26, z);
+      head.rotation.order = 'YXZ'; head.rotation.y = Math.atan2(s.x - x, s.z - z); head.rotation.x = 1.05;
+      const lens = new THREE.Mesh(new THREE.BoxGeometry(3.8, 1.8, 0.2), lamp); lens.position.z = 0.15;
+      const housing = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.2, 0.9), steel); housing.position.z = -0.4;
+      const visor = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.12, 0.7), steel); visor.position.set(0, 1.15, 0.2);
+      head.add(housing, lens, visor);
+      this.scene.add(pole, head);
+    }
+    this.scene.add(makeForest(this.trees));
   }
 }
