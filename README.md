@@ -68,12 +68,15 @@ Gamepads work too (same default mapping as the Vehicle Sim).
 
 ## Trees (not on any circuit yet)
 
-`src/render/Trees.js` grows low-poly trees from a seed: oak, beech, lime (the tall woodland-edge tree), birch, hawthorn
-scrub and Scots pine, about 1,200 to 2,600 triangles each. Limbs run from the trunk out to foliage clumps spread over the
-crown; the clumps are lit as one crown (their normals lean outward from its centre) and shaded darker inside and
-underneath, and alpha-cut leaf sprigs break up the outline. `makeTree(kind, seed)` gives a mesh; `treeGeometry` and
-`treeMaterials` are there for instancing. See them at `/tools/trees/view.html` (`?scene=park` for a woodland edge and
-parkland seen from a track; `&v=` picks a camera, `&seed=` reshuffles).
+`src/render/Trees.js` gives cheap oaks and beeches for placing by the hundred: each tree is three upright planes crossed
+at 60 degrees (12 triangles), carrying pictures of a detailed 3D tree taken from the same three directions. Each of the
+eight variants is one InstancedMesh, so a whole wood is eight draw calls; they cast cut-out shadows.
+`makeForest([{ kind, x, y, z, scale, turn, variant }])` returns the group.
+
+The pictures (`assets/trees.png`, with their layout in `src/render/treeAtlas.js`) are baked from the 3D generator in
+`tools/trees/grow.js`: change it, start the server, then `node tools/trees/bake.mjs`. See the trees at
+`/tools/trees/view.html` (`?scene=park` for a woodland edge and parkland seen from a track; `&v=` picks a camera,
+`&seed=` reshuffles).
 
 ## Crowd
 

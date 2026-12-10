@@ -3,11 +3,11 @@
 <script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
 <script type="module">
 // The trees from src/render/Trees.js on their own (not in any circuit yet). Drag to orbit.
-//   ?scene=lineup   every species, three of each (default)
+//   ?scene=lineup   every baked oak and beech (default)
 //   ?scene=park     a parkland bank with scattered trees and a woodland edge, seen from the track at eye height
 //   &v=<view>       a named camera (see V below); &seed=n shuffles the trees
 import * as THREE from 'three'; import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-import { TREE_KINDS, makeTree, treeMaterials } from '../../src/render/Trees.js';
+import { TREE_KINDS, treeVariants, makeForest, treeMaterials } from '../../src/render/Trees.js';
 import { valueNoise, fbm, rng } from '../../src/world/noise.js';
 const Q = new URLSearchParams(location.search), scene = Q.get('scene') || 'lineup', seed0 = +(Q.get('seed') || 1);
 const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setPixelRatio(Math.min(devicePixelRatio, 2)); r.setSize(innerWidth, innerHeight);
@@ -37,35 +37,29 @@ const ground = new THREE.Mesh(G, new THREE.MeshStandardMaterial({ vertexColors: 
 if (scene === 'park') { const road = new THREE.Mesh(new THREE.PlaneGeometry(1200, 11), new THREE.MeshStandardMaterial({ color: 0x3a3b3e, roughness: 0.9 })); road.rotation.x = -Math.PI / 2; road.position.set(0, 0.03, 0); road.receiveShadow = true; s.add(road);
   for (const z of [-5.4, 5.4]) { const l = new THREE.Mesh(new THREE.PlaneGeometry(1200, 0.25), new THREE.MeshBasicMaterial({ color: 0xe8e8e8 })); l.rotation.x = -Math.PI / 2; l.position.set(0, 0.04, z); s.add(l); } }
 
-// shadows cut out by the sprigs' alpha
-const depthMat = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: treeMaterials()[2].map, alphaTest: 0.5 });
-const kinds = Object.keys(TREE_KINDS), add = (kind, seed, x, z, rot) => { const t = makeTree(kind, seed); t.customDepthMaterial = depthMat; t.position.set(x, bank(x, z) - 0.05, z); t.rotation.y = rot; s.add(t); return t; };
-const trees = [];
+// the trees: crossed planes, a whole scene in a few draw calls
+const list = [], add = (kind, x, z, R) => list.push({ kind, x, y: bank(x, z) - 0.1, z, turn: R() * 6.283, scale: 0.85 + R() * 0.35, variant: R() * 64 | 0 });
+const R = rng(seed0 * 101);
 if (scene === 'lineup') {
-  kinds.forEach((k, i) => { for (let j = 0; j < 3; j++) trees.push(add(k, seed0 + j * 13 + i, (i - (kinds.length - 1) / 2) * 24, -j * 28, j)); });
+  TREE_KINDS.forEach((k, i) => { for (let j = 0; j < treeVariants(k); j++) list.push({ kind: k, x: (j - 1.5) * 34, y: 0, z: -i * 40, turn: 0, variant: j }); });
 } else {
-  const R = rng(seed0 * 101);
-  // the woodland edge across the back of the bank: lime and beech shoulder to shoulder, a few oaks in front
-  for (let x = -330; x < 330; x += 6 + R() * 5) trees.push(add(R() < 0.55 ? 'lime' : 'beech', R() * 1e5 | 0, x, -95 - R() * 30, R() * 6));
-  for (let x = -330; x < 330; x += 7 + R() * 6) trees.push(add(R() < 0.6 ? 'beech' : 'lime', R() * 1e5 | 0, x, -125 - R() * 30, R() * 6));
-  // scrub along the foot of the wood
-  for (let x = -330; x < 330; x += 3 + R() * 4) trees.push(add('bush', R() * 1e5 | 0, x, -88 - R() * 8, R() * 6));
+  // the woodland edge across the back of the bank: beech and oak shoulder to shoulder, three rows deep
+  for (const [z0, step] of [[-95, 6], [-120, 7], [-145, 8]]) for (let x = -400; x < 400; x += step + R() * 5) add(R() < 0.55 ? 'beech' : 'oak', x, z0 - R() * 22, R);
   // parkland: single trees on the bank and in the field beyond the track
-  for (let k = 0; k < 26; k++) { const x = -300 + R() * 600, z = -30 - R() * 55, w = R(); trees.push(add(w < 0.5 ? 'oak' : w < 0.65 ? 'birch' : w < 0.8 ? 'beech' : w < 0.9 ? 'bush' : 'pine', R() * 1e5 | 0, x, z, R() * 6)); }
-  for (let k = 0; k < 18; k++) { const x = -300 + R() * 600, z = 40 + R() * 140, w = R(); trees.push(add(w < 0.6 ? 'oak' : w < 0.85 ? 'lime' : 'birch', R() * 1e5 | 0, x, z, R() * 6)); }
+  for (let k = 0; k < 30; k++) add(R() < 0.65 ? 'oak' : 'beech', -350 + R() * 700, -30 - R() * 55, R);
+  for (let k = 0; k < 40; k++) add(R() < 0.65 ? 'oak' : 'beech', -400 + R() * 800, 40 + R() * 300, R);
 }
-const tris = trees.map((t) => t.geometry.userData.triangles);
-document.getElementById('i').textContent = scene === 'lineup'
-  ? kinds.map((k, i) => `${TREE_KINDS[k].name.padEnd(11)} ${tris.slice(i * 3, i * 3 + 3).map((n) => String(n).padStart(5)).join(' ')} triangles`).join('\n')
-  : `${trees.length} trees, ${tris.reduce((a, b) => a + b, 0).toLocaleString('en')} triangles`;
+const forest = makeForest(list); s.add(forest);
+document.getElementById('i').textContent = `${list.length} trees, ${forest.userData.triangles.toLocaleString('en')} triangles, ${forest.children.length} draw calls`;
 
 const V = {
-  lineup: [[-20, 22, 76], [0, 8, -25], 52], close: [[-12, 1.7, 18], [-26, 7, 0], 55], low: [[6, 1.4, 34], [0, 9, -20], 60], top: [[0, 150, 20], [0, 0, -25], 50],
+  lineup: [[0, 14, 80], [0, 9, -20], 55], close: [[-12, 1.7, 18], [-26, 7, 0], 55], low: [[6, 1.4, 34], [0, 9, -20], 60], top: [[0, 150, 20], [0, 0, -25], 50],
   track: [[-60, 1.3, -2.5], [40, 4, -12], 60], bend: [[-20, 1.3, 2], [60, 3, -30], 62], field: [[20, 1.3, 3], [60, 5, 60], 60], bankup: [[0, 1.4, -8], [10, 12, -80], 60],
 };
 const view = (k) => { const v = V[k]; cam.position.set(...v[0]); oc.target.set(...v[1]); cam.fov = v[2]; cam.updateProjectionMatrix(); oc.update(); };
 view(Q.get('v') || (scene === 'park' ? 'track' : 'lineup'));
 Object.assign(window, { view, V, s, cam, oc, THREE });
 addEventListener('resize', () => { cam.aspect = innerWidth / innerHeight; cam.updateProjectionMatrix(); r.setSize(innerWidth, innerHeight); });
-r.setAnimationLoop(() => r.render(s, cam)); window.ready = true;
+r.setAnimationLoop(() => r.render(s, cam));
+const wait = () => (treeMaterials()[0].map.image?.complete ? setTimeout(() => (window.ready = true), 300) : setTimeout(wait, 100)); wait();
 </script>
