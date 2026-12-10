@@ -41,28 +41,32 @@ def ss(t): t = np.clip(t, 0, 1); return t*t*(3-2*t)
 def spv(t, r): return r*np.logaddexp(0, t/r)
 
 # centre-line height: nose, bonnet, the raked screen, roof, the tailgate glass falling away
-C = VP([-2.00, -1.92, -1.86, -1.80, -1.70, -1.60, -1.50, -1.40, -1.28, -1.00, -.60, -.20, .04, .14, .30, .55, .80, .96, 1.10, 1.50, 1.80, 1.97, 2.06],
-       [.80, .93, 1.00, 1.06, 1.15, 1.235, 1.31, 1.375, 1.415, 1.448, 1.462, 1.458, 1.438, 1.41, 1.335, 1.22, 1.10, 1.012, .965, .90, .845, .79, .74])
+C = VP([-2.00, -1.92, -1.86, -1.80, -1.70, -1.60, -1.50, -1.40, -1.28, -1.00, -.60, -.20, .00, .12, .22, .40, .60, .80, .98, 1.08, 1.14, 1.25, 1.50, 1.70, 1.85, 1.96, 2.04, 2.10],
+       [.80, .93, 1.00, 1.07, 1.17, 1.265, 1.335, 1.385, 1.42, 1.452, 1.465, 1.462, 1.450, 1.424, 1.39, 1.31, 1.222, 1.132, 1.05, 1.006, .995, .985, .935, .875, .80, .73, .67, .62])
 CA = VP([-1.9, -1.4, -1.0, .1, .5, 1.0, 1.3, 2.0], [.07, .065, .062, .062, .075, .085, .07, .07])   # how far the crown falls to the edge
 CW = VP([-1.9, -1.4, -.5, .1, .6, 1.0, 1.4, 2.0], [.60, .62, .64, .64, .70, .78, .82, .80])         # ... over this half width
 def top(F, X): return C(F)-CA(F)*np.minimum(np.abs(X)/CW(F), 1.5)**2.3
 # half width: plan shape, tumblehome low down, a ledge under the windows, the glasshouse leaning in
 WP = VP([-1.99, -1.94, -1.84, -1.55, -.5, .8, 1.55, 1.82, 1.97, 2.08], [.68, .78, .84, .86, .867, .867, .86, .835, .76, .62])
-GL_ = VP([.14, .20, .26, .32, .42, .55, .85, .93], [.80, .875, .935, .968, .990, 1.0, 1.0, .996])
-HB = VP([1.15, .95, .40, -.30, -.90, -1.30, -1.60, -1.95], [.955, .985, .995, 1.012, 1.035, 1.058, 1.075, 1.08])   # beltline (bottom of the windows)
-HC = VP([2.0, 1.6, 1.0, 0, -1.0, -1.6, -1.95], [.80, .855, .885, .905, .925, .935, .93])                       # the shoulder crease
+GL_ = VP([.14, .20, .26, .32, .42, .55, .70, .85, .95, 1.05], [.80, .875, .935, .968, .990, 1.0, 1.0, .987, .972, .958])
+HB = VP([1.15, 1.07, .80, .50, .12, -.20, -.42, -.56, -.80, -1.05, -1.20, -1.32, -1.42, -1.55, -1.70, -1.95], [.885, .90, .937, .969, .996, 1.018, 1.04, 1.048, 1.082, 1.13, 1.19, 1.25, 1.21, 1.11, 1.045, 1.035])   # beltline (bottom of the windows)
+HC = VP([2.0, 1.6, 1.0, 0, -1.0, -1.5, -1.95], [.80, .85, .875, .895, .935, .97, .96])                       # the shoulder crease
+HLN = VP([1.15, .80, .0, -.60, -1.0, -1.5, -1.95], [.885, .935, .99, 1.02, 1.02, 1.0, 1.0])     # where the glasshouse starts to lean in
 def width(F, H):
-    hb = HB(F); u = H-hb; w = WP(F)*GL_(H)-.022*ss((u+.004)/.022)-.50*spv(u, .018)-.15*spv(u, .018)**2
-    w += .0045*np.exp(-((H-HC(F))/.011)**2)*ss((hb-.02-H)/.03)
+    hb = HB(F); u = H-np.minimum(hb, HLN(F)); w = WP(F)*GL_(H)-.022*ss((H-hb+.004)/.022)-.60*spv(u, .018)-.25*spv(u, .018)**2
+    w += .007*np.exp(-((H-HC(F))/.009)**2)*ss((hb-.02-H)/.03)
     for c in (AX, -AX):                                # arch flares
         r = np.hypot(F-c, H-HUB); w += .016*np.exp(-((r-RA-.032)/.034)**2)*ss((.92-H)/.12)
     return w
 # the nose: centre-line profile, corners swept back in plan, the grille sunk into it
-FC = VP([.14, .19, .26, .36, .50, .60, .68, .74, .80], [1.96, 2.035, 2.075, 2.095, 2.10, 2.09, 2.065, 2.025, 1.965])
-FR = VP([.15, .40, .62, .80], [.36, .36, .40, .50])
+FC = VP([.14, .19, .26, .36, .50, .60, .66, .70, .74, .78], [1.96, 2.035, 2.075, 2.095, 2.10, 2.09, 2.07, 2.045, 2.0, 1.93])
+FR = VP([.15, .40, .62, .80], [.48, .55, .57, .60])
+GU = ([.505, .54, .58, .63, .68, .70, .715], [.40, .47, .50, .505, .455, .36, .10])      # upper grille half width by height
 def grille_mask(X, H):
-    w = np.interp(H, [.27, .36, .50, .64, .76], [.40, .48, .52, .44, .30]); return ss((w-np.abs(X))/.025)*ss((.745-H)/.025)*ss((H-.285)/.025)
-def front(X, H): return FC(H)-FR(H)*(np.abs(X)/.87)**2.3-.032*grille_mask(X, H)
+    up = ss((np.interp(H, *GU)-np.abs(X))/.035)*ss((.712-H)/.035)*ss((H-.513)/.035)
+    lo = ss((np.interp(H, [.23, .30, .39], [.40, .47, .40])-np.abs(X))/.035)*ss((.388-H)/.035)*ss((H-.235)/.035)
+    return np.maximum(up, lo)
+def front(X, H): return FC(H)-FR(H)*(np.abs(X)/.87)**2.6-.008*grille_mask(X, H)
 RC = VP([.18, .24, .33, .55, .66, .90, 1.0, 1.08], [-1.89, -1.95, -1.975, -1.974, -1.948, -1.92, -1.885, -1.82])
 def rear(X, H): return RC(H)+.24*(np.abs(X)/.87)**2.6
 BOT = VP([-2.0, -1.78, -1.5, 1.6, 2.1], [.30, .215, .19, .19, .165])
@@ -111,11 +115,15 @@ def fullp(half):
     return half+[(p[0], -p[1]) for p in half[::-1] if abs(p[1]) > 1e-9]
 hb = lambda f: float(HB(f))
 
+
 # ================================================================ windows (side: (f, h); screen and rear glass: (f, x) from above)
-G1 = [(.84, hb(.84)+.006), (-.27, hb(-.27)+.006), (-.27, 1.352), (.05, 1.356)]                                            # door glass
-G2 = [(-.40, hb(-.40)+.006), (-1.20, hb(-1.20)+.006), (-1.43, hb(-1.43)+.035), (-1.37, 1.290), (-1.22, 1.342), (-.40, 1.352)]   # quarter glass
-WS = fullp([(1.000, 0), (.992, .30), (.962, .54), (.912, .672), (.118, .565), (.128, .30), (.135, 0)])
-RG = fullp([(-1.405, 0), (-1.405, .45), (-1.44, .54), (-1.735, .60), (-1.785, .54), (-1.795, 0)])
+G1 = [(1.03, hb(1.03)+.006), (-.42, hb(-.42)+.006), (-.42, 1.372), (-.05, 1.365), (.15, 1.325), (.55, 1.155), (.88, 1.005)]   # door glass, with the fixed pane at the front
+QD = [(-.555, 1.40), (-.80, 1.39), (-1.0, 1.372), (-1.20, 1.34), (-1.30, 1.313), (-1.345, 1.285), (-1.30, 1.245), (-1.20, 1.19), (-1.05, 1.133), (-.80, 1.085), (-.555, 1.05)]
+G2 = None                                                                                              # quarter glass: inside its black surround QD, set below
+WS = fullp([(1.11, 0), (1.10, .30), (1.075, .52), (1.04, .655), (.20, .575), (.195, .30), (.19, 0)])
+RG = fullp([(-1.42, 0), (-1.42, .44), (-1.47, .52), (-1.74, .60), (-1.79, .54), (-1.80, 0)])
+
+G2 = outset(QD, -.02)
 
 # ================================================================ mesh the shell, cut the windows, decimate
 D = .010 if QUICK else .0075
@@ -135,12 +143,12 @@ def window_faces(Fc, PV=None):
     return cut
 faces = [tuple(t) for t in T3[~window_faces(T3)]]+[tuple(q) for q in Q4[~window_faces(Q4)]]
 me = bpy.data.meshes.new('shell'); me.from_pydata([tuple(p) for p in P0], [], faces); ob = bpy.data.objects.new('shell', me); bpy.context.scene.collection.objects.link(ob)
-dm = ob.modifiers.new('d', 'DECIMATE'); n_tri = sum(len(f)-2 for f in faces); dm.ratio = min(1, (8000 if QUICK else 14000)/n_tri); dm.use_symmetry = True; dm.symmetry_axis = 'X'
+dm = ob.modifiers.new('d', 'DECIMATE'); n_tri = sum(len(f)-2 for f in faces); dm.ratio = min(1, (8000 if QUICK else 10000)/n_tri); dm.use_symmetry = True; dm.symmetry_axis = 'X'
 m2 = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); m2.calc_loop_triangles()
 SV = np.array([v.co[:] for v in m2.vertices], float); ST = np.array([t.vertices[:] for t in m2.loop_triangles], int)
 def compact(SV, ST): used = np.unique(ST); remap = np.full(len(SV), -1); remap[used] = np.arange(len(used)); return SV[used], remap[ST]
 SV, ST = compact(SV, ST)
-dm.ratio = min(1, 3500/n_tri); m3 = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); m3.calc_loop_triangles()      # a coarse copy for the cabin lining
+dm.ratio = min(1, 2000/n_tri); m3 = ob.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); m3.calc_loop_triangles()      # a coarse copy for the cabin lining
 LV, LT = compact(np.array([v.co[:] for v in m3.vertices], float), np.array([t.vertices[:] for t in m3.loop_triangles], int))
 for _ in range(2): g = grad(LV); LV -= (sdf(*LV.T)/np.maximum(1e-9, (g*g).sum(1)))[:, None]*g
 for _ in range(3): g = grad(SV); SV -= (sdf(*SV.T)/np.maximum(1e-9, (g*g).sum(1)))[:, None]*g      # back onto the surface
@@ -188,9 +196,10 @@ def march(O, Dv, tmax=4.5):
     for _ in range(26):
         m = (lo+hi)/2; P = O+Dv*m[:, None]; d = sdf(*P.T); inn = d < 0; hi = np.where(inn, m, hi); lo = np.where(inn, lo, m)
     P = O+Dv*((lo+hi)/2)[:, None]; P[~hit] = np.nan; return P
-def overlay(m, poly, vw, off=.002, holes=(), step=.03, edge=None, uv=None, col=(1, 1, 1), mirror=True, M=None):
-    """a flat outline laid on the body along a view, lifted `off` off it"""
+def overlay(m, poly, vw, off=.002, holes=(), step=.03, edge=None, uv=None, col=(1, 1, 1), mirror=True, M=None, fmin=None):
+    """a flat outline laid on the body along a view, lifted `off` off it (only where it lands ahead of fmin, if given)"""
     V2, T = tri2d(poly, holes, step, edge); O, Dv = vw(V2[:, 0], V2[:, 1]); P = march(O, Dv); ok = ~np.isnan(P[:, 0])
+    if fmin is not None: ok &= np.nan_to_num(P[:, 2], nan=-9) > fmin
     N = np.tile(np.array([0., 1., 0.]), (len(P), 1)); N[ok] = unit(grad(P[ok])); P[ok] += N[ok]*off
     verts = [(tuple(P[i]) if ok[i] else (0, 0, 0), tuple(N[i]), uv(*V2[i]) if uv else (0, 0), col) for i in range(len(V2))]
     (M or B).emit(m, verts, [t for t in T if ok[list(t)].all()], mirror)
@@ -220,89 +229,108 @@ SIDE, SIDER, TOP, FRONT, REAR = view('side'), view('sideR'), view('top'), view('
 for g in (G1, G2):
     overlay(GL, outset(g, .010), SIDE, off=-.005, step=.08, edge=.04)
     overlay(TR, outset(g, .020), SIDE, off=.003, holes=[outset(g, -.008)], step=.07, edge=.025, col=BLK)
-overlay(TR, [(-.27, hb(-.27)), (-.40, hb(-.40)), (-.40, 1.360), (-.27, 1.360)], SIDE, off=.0015, step=.06, edge=.03, col=BLK)      # B-pillar
+overlay(TR, [(-.415, hb(-.415)), (-.56, hb(-.56)), (-.56, 1.40), (-.415, 1.392)], SIDE, off=.0035, step=.06, edge=.03, col=BLK)      # B-pillar
+overlay(TR, strip([(.62, hb(.62)), (.585, 1.14)], .022), SIDE, off=.004, step=.03, edge=.015, col=BLK)                              # the fixed pane's divider
 for g in (WS, RG):
     overlay(GL, outset(g, .012), TOP, off=-.005, step=.10, edge=.05, mirror=False)
     overlay(TR, outset(g, .022), TOP, off=.003, holes=[outset(g, -.010)], step=.07, edge=.025, col=BLK, mirror=False)
+for w_ in ([(1.075, -.64), (1.035, -.06)], [(1.07, .0), (1.04, .56)]):                                                              # wipers
+    overlay(TR, strip(w_, .018), TOP, off=.006, step=.04, edge=.02, col=BLK, mirror=False)
 
+def angledm(pts, k):
+    """an outline given as points seen square on from the front/rear/side, ('F'|'R'|'S', a, b), re-expressed in the view turned by k"""
+    vw = {'F': FRONT, 'R': REAR, 'S': SIDE}; out = []
+    for kind, a, b in pts:
+        P, _ = on([(a, b)], vw[kind]); assert not np.isnan(P).any(), ('outline point off the body', kind, a, b); P = P[0]
+        out.append((P[0]*math.cos(k)-P[2]*math.sin(k), P[1]))
+    return out
 # ================================================================ nose
-HLK = .55
-hlamp = angled([(.345, .705), (.36, .755), (.50, .782), (.66, .797), (.78, .795), (.835, .775), (.845, .735), (.79, .712), (.62, .694), (.46, .686)], HLK)
-overlay(TR, outset(hlamp, .010), view('front', HLK), off=.002, step=.04, edge=.02, col=BLK)
-overlay(HL, hlamp, view('front', HLK), off=.0042, step=.03, edge=.015, uv=bbox_uv(hlamp, 'head'))
-gw = lambda h: float(np.interp(h, [.27, .36, .50, .64, .76], [.40, .48, .52, .44, .30]))-.012
-grl = full([(gw(h), h) for h in (.73, .64, .56, .50, .43, .36, .30)][::-1])
-grl = [(p[0], p[1]) for p in grl]
-overlay(DE, grl, FRONT, off=.0025, step=.03, edge=.02, uv=lambda x, h: uvD('honey')((x+.52)/1.04, (h-.27)/.48), mirror=False)
-overlay(TR, full([(gw(h)+.014, h) for h in (.29, .36, .43, .50, .56, .64, .745)]), FRONT, off=.0008, holes=[grl], step=.05, edge=.02, col=BLK, mirror=False)
+HLK = .70
+hlamp = angledm([('F', .50, .735), ('F', .55, .79), ('F', .62, .835), ('F', .70, .866), ('F', .76, .88), ('S', 1.47, .870), ('S', 1.41, .874), ('S', 1.45, .825), ('S', 1.56, .768), ('F', .72, .708), ('F', .63, .693), ('F', .55, .703)], HLK)
+HV = view('front', HLK)
+overlay(TR, outset(hlamp, .017), HV, off=.0015, holes=[outset(hlamp, .007)], step=.05, edge=.02, col=BLK)
+overlay(ME, outset(hlamp, .0075), HV, off=.0025, holes=[hlamp], step=.05, edge=.012, col=(.75, .76, .78))     # chrome surround
+overlay(HL, hlamp, HV, off=.0035, step=.03, edge=.015, uv=bbox_uv(hlamp, 'head'))
+drl = [(p[0], p[1]-.012) for p in hlamp[1:6]]
+overlay(HL, strip(drl, .006), HV, off=.0045, step=.03, edge=.01, uv=lambda a, b: uvD('white', 8)(.5, .5))        # the daytime-running light
+grl = full([(0, .712), (.20, .708), (.36, .698), (.45, .678), (.50, .635), (.495, .59), (.47, .556), (.40, .536), (.30, .525), (.12, .515), (0, .513)])
+overlay(DE, grl, FRONT, off=.0075, step=.025, edge=.010, uv=lambda x, h: uvD('honey')((x+.52)/1.04, (h-.30)/.48), mirror=False)
+overlay(TR, outset(grl, .012), FRONT, off=.006, holes=[outset(grl, -.004)], step=.05, edge=.008, col=BLK, mirror=False)
 rect = lambda x0, h0, x1, h1: [(x0, h0), (x1, h0), (x1, h1), (x0, h1)]
-overlay(DE, rect(.075, .672, -.075, .722), FRONT, off=.006, step=.2, edge=.03, uv=lambda x, h: uvD('crest')((x+.075)/.15, (h-.672)/.05), mirror=False)
-overlay(DE, rect(-.27, .600, -.37, .638), FRONT, off=.006, step=.2, edge=.03, uv=lambda x, h: uvD('st')((x+.37)/.10, (h-.600)/.038), mirror=False)
-overlay(TR, rect(.27, .372, -.27, .488), FRONT, off=.004, step=.2, edge=.05, col=BLK, mirror=False)
-overlay(DE, rect(.26, .377, -.26, .483), FRONT, off=.008, step=.2, edge=.05, uv=lambda x, h: uvD('plateF', 2)((x+.26)/.52, (h-.377)/.106), mirror=False)
-fv = angled([(.60, .30), (.79, .325), (.82, .50), (.645, .525)], .45)                          # corner air intakes
-overlay(DE, fv, view('front', .45), off=.001, step=.04, edge=.02, uv=lambda a, h: uvD('honey')((a+.2) % 1, (h-.3)*2))
-overlay(TR, outset(fv, .012), view('front', .45), off=.0008, holes=[fv], step=.04, edge=.02, col=BLK)
-sp = angled([(0, .208), (.50, .208), (.66, .215), (.72, .232), (.72, .262), (.55, .250), (0, .248)], .25)
-overlay(TR, sp, view('front', .25), off=.0012, step=.06, edge=.03, col=BLK)
-lip0, ln = on([(x, .212) for x in np.linspace(-.78, .78, 21)], FRONT); lipF = [tuple(p+np.array([0, 0, 0])) for p in lip0]
-B.loft(TR, [[tuple(p+np.array([0, .004, 0])), tuple(p+np.array([0, .004, .0])+np.array([n[0], 0, n[2]])*.035), tuple(p+np.array([0, -.010, 0])+np.array([n[0], 0, n[2]])*.040), tuple(p+np.array([0, -.010, 0]))] for p, n in zip(lip0, ln)], closed=True, caps=True, col=BLK, mirror=False, angle=40)
-# bonnet shut line, round behind the lamps to the grille
-bl = [(1.02, .745), (1.30, .770), (1.60, .786), (1.82, .786)]
-overlay(TR, strip(bl, .005), TOP, off=.0008, step=.02, edge=.012, col=(.02, .02, .022))
+overlay(DE, rect(.07, .725, -.07, .768), FRONT, off=.005, step=.2, edge=.03, uv=lambda x, h: uvD('crest')((x+.07)/.14, (h-.725)/.043), mirror=False)
+overlay(DE, rect(.43, .558, .33, .598), FRONT, off=.0045, step=.2, edge=.03, uv=lambda x, h: uvD('st')((x-.33)/.10, (h-.558)/.040), mirror=False)
+# the lower black: a wide intake, corner housings with fog lamps and slats
+low = full([(0, .388), (.40, .388), (.455, .43), (.50, .475), (.66, .484), (.78, .464), (.835, .40), (.835, .30), (.79, .255), (.62, .232), (.30, .226), (0, .226)])
+overlay(TR, low, FRONT, off=.003, step=.04, edge=.012, col=BLK, mirror=False, fmin=1.62)
+lgr = full([(0, .374), (.385, .374), (.46, .30), (.43, .262), (0, .256)])
+overlay(DE, lgr, FRONT, off=.0045, step=.03, edge=.012, uv=lambda x, h: uvD('honey')((x+.5)/1.0, (h-.24)/.38), mirror=False)
+fog = [(.665+.065*math.cos(a)-.012*math.sin(a), .352+.026*math.sin(a)) for a in np.linspace(0, 2*math.pi, 15)[:-1]]
+overlay(ME, fog, FRONT, off=.0035, step=.1, edge=.015, col=(.62, .57, .44))
+for i in range(3):
+    overlay(TR, strip([(.56+.02*i, .452-.020*i), (.77, .44-.020*i)], .008), FRONT, off=.0030, step=.05, edge=.015, col=(.06, .06, .065))
+lip0, ln = on([(x, .212) for x in np.linspace(-.72, .72, 17)], FRONT); assert not np.isnan(lip0).any()          # a body-colour lip under it all
+B.loft(PA, [[tuple(p+np.array([0, .006, 0])), tuple(p+np.array([0, .006, 0])+np.array([n[0], 0, n[2]])*.030), tuple(p+np.array([0, -.008, 0])+np.array([n[0], 0, n[2]])*.034), tuple(p+np.array([0, -.008, 0]))] for p, n in zip(lip0, ln)], closed=True, caps=True, mirror=False, angle=40)
+SL = (.02, .02, .022)
+overlay(TR, strip([(-.53, .772), (-.40, .797), (0, .806), (.40, .797), (.53, .772)], .005), FRONT, off=.0008, step=.02, edge=.012, col=SL, mirror=False)   # bonnet
+overlay(TR, strip([(1.10, .925), (1.25, .895), (1.41, .876)], .005), SIDE, off=.0008, step=.02, edge=.012, col=SL)
 # ================================================================ sides
-overlay(TR, [(-.88, .185), (.86, .185), (.86, .300), (.80, .318), (-.82, .318), (-.88, .300)], SIDE, off=.0018, step=.08, edge=.03, col=BLK)   # skirts
-for ln_ in ([(.875, .33), (.878, .60), (.872, hb(.872)-.004)], [(-.405, .33), (-.405, .70), (-.405, hb(-.405)-.002)], [(.875, .328), (-.405, .328)]):
-    overlay(TR, strip(ln_, .005), SIDE, off=.0008, step=.02, edge=.012, col=(.02, .02, .022))
-overlay(TR, [(-.155, .905), (-.305, .905), (-.312, .918), (-.305, .935), (-.155, .935), (-.148, .920)], SIDE, off=.004, step=.05, edge=.012, col=BLK)   # handles
-cap = [(-1.36+.055*math.cos(a), .865+.055*math.sin(a)) for a in np.linspace(0, 2*math.pi, 25)[:-1]]
-overlay(TR, cap, SIDER, off=.0008, holes=[outset(cap, -.004)], step=.03, edge=.01, col=(.02, .02, .022), mirror=False)
-# door mirrors: a rounded housing on a short arm at the foot of the window
-mb, _ = on([(.76, 1.02)], SIDE); mb = mb[0]
+for ln_ in ([(.84, .30), (.85, .50), (.845, .72), (.80, hb(.80)-.004)], [(-.52, .30), (-.525, .60), (-.52, hb(-.52)-.003)], [(.84, .30), (-.52, .30)]):
+    overlay(TR, strip(ln_, .005), SIDE, off=.0008, step=.02, edge=.012, col=SL)
+hd = [(-.44+.25*(.5+.5*math.cos(a)), .90+.024*math.sin(a)) for a in np.linspace(0, 2*math.pi, 17)[:-1]]
+overlay(TR, hd, SIDE, off=.001, step=.05, edge=.012, col=(.03, .03, .032))                                     # handle recess
+overlay(PA, [(-.43, .893), (-.21, .896), (-.205, .912), (-.43, .912)], SIDE, off=.007, step=.05, edge=.015)       # the pull
+cap = [(-1.30+.055*math.cos(a), .885+.055*math.sin(a)) for a in np.linspace(0, 2*math.pi, 25)[:-1]]
+overlay(TR, strip(cap+cap[:1], .004), SIDE, off=.0008, step=.02, edge=.01, col=SL, mirror=False)                # fuel flap, left
+# door mirrors: a body-colour housing on a black arm at the front corner of the door
+mb, _ = on([(.70, .935)], SIDE); mb = mb[0]
+B.box(TR, (mb[0]+.035, .945, .69), (.09, .04, .08), .01, col=BLK)
 mr = []
-for x, f0, f1, h0, h1 in ((mb[0]-.01, .72, .80, .995, 1.045), (.90, .68, .82, .985, 1.095), (.96, .665, .815, .975, 1.115), (1.01, .675, .795, .985, 1.105), (1.035, .70, .77, 1.005, 1.085)):
+for x, f0, f1, h0, h1 in ((.83, .60, .70, .955, 1.03), (.87, .55, .72, .932, 1.062), (.93, .54, .718, .928, 1.07), (.975, .56, .70, .945, 1.055), (.99, .60, .67, .97, 1.03)):
     c = .03; mr.append([(x, h0+c, f1), (x, h1-c, f1-.010), (x, h1, f1-.04), (x, h1, f0+.02), (x, h1-c*.6, f0), (x, h0+c*.6, f0), (x, h0, f0+.02), (x, h0, f1-.03)])
-B.loft(TR, mr, True, True, angle=42, col=BLK)
-B.poly(ME, [(.895, .995, .668), (1.025, .995, .668), (1.025, 1.10, .668), (.895, 1.10, .668)], [(0, 1, 2, 3)], col=(.70, .76, .82), flip=True)
+B.loft(PA, mr, True, True, angle=42)
+B.poly(ME, [(.875, .945, .548), (.975, .945, .548), (.975, 1.055, .548), (.875, 1.055, .548)], [(0, 1, 2, 3)], col=(.70, .76, .82), flip=True)
 # ================================================================ tail
-TLK = -.55
-tlamp = angled([(.36, .925), (.37, .975), (.55, 1.005), (.74, 1.000), (.835, .975), (.850, .905), (.72, .878), (.52, .885)], TLK, 'rear')
-overlay(TR, outset(tlamp, .008), view('rear', TLK), off=.002, step=.04, edge=.02, col=BLK)
-overlay(TL, tlamp, view('rear', TLK), off=.0042, step=.03, edge=.015, uv=bbox_uv(tlamp, 'tail', flipu=True))
-overlay(DE, rect(-.06, .885, .06, .925), REAR, off=.005, step=.2, edge=.03, uv=lambda x, h: uvD('crest')((.06-x)/.12, (h-.885)/.04), mirror=False)
-overlay(DE, rect(-.17, .800, .17, .846), REAR, off=.004, step=.2, edge=.03, uv=lambda x, h: uvD('badge')((.17-x)/.34, (h-.800)/.046), mirror=False)
-overlay(DE, rect(-.48, .795, -.38, .833), REAR, off=.005, step=.2, edge=.03, uv=lambda x, h: uvD('st')((-.38-x)/.10, (h-.795)/.038), mirror=False)
-overlay(TR, rect(-.275, .652, .275, .772), REAR, off=.004, step=.2, edge=.05, col=BLK, mirror=False)
-overlay(DE, rect(-.26, .659, .26, .765), REAR, off=.008, step=.2, edge=.05, uv=lambda x, h: uvD('plateR', 2)((.26-x)/.52, (h-.659)/.106), mirror=False)
-df_ = angled([(0, .215), (.62, .215), (.72, .25), (.74, .345), (.60, .35), (0, .352)], -.25, 'rear')
-overlay(TR, df_, view('rear', -.25), off=.003, step=.06, edge=.03, col=BLK)
-for x in (.10, .26):                                   # diffuser fins
-    p, n = on([(x, .27)], REAR); p = p[0]; B.box(TR, (p[0], .262, p[2]-.012), (.008, .07, .05), .002, col=BLK)
-for x in (.42, .53):                                   # twin tailpipes, left
-    p, n = on([(x, .29)], REAR); p = p[0]
-    B.lathe(ME, [(.036, -.05), (.039, .028), (.042, .034), (.039, .040), (.034, .036), (.034, -.01)], (x, .29, p[2]), (0, 0, -1), 22, col=(.30, .29, .28), mirror=False, angle=50)
-    B.lathe(TR, [(.034, .020), (0, .018)], (x, .29, p[2]), (0, 0, -1), 14, col=DRK, mirror=False)
-rf = angled([(.62, .405), (.80, .40), (.81, .425), (.63, .43)], -.4, 'rear')
-overlay(TR, rf, view('rear', -.4), off=.0015, step=.05, edge=.02, col=(.30, .01, .01))
-# tailgate shut line
-overlay(TR, strip([(-.70, .985), (-.70, .70), (-.62, .628), (.62, .628), (.70, .70), (.70, .985)], .005), REAR, off=.0008, step=.02, edge=.012, col=(.02, .02, .022), mirror=False)
-# roof spoiler: a blade off the back of the roof, with end plates down the glass
+TLK = -.75
+tlamp = angledm([('R', .29, .935), ('R', .40, .972), ('R', .55, .995), ('S', -1.72, 1.032), ('S', -1.60, 1.012), ('S', -1.50, .978), ('S', -1.58, .925), ('S', -1.68, .888), ('R', .62, .875), ('R', .46, .89)], TLK)
+TV = view('rear', TLK)
+overlay(TR, outset(tlamp, .008), TV, off=.002, holes=[tlamp], step=.04, edge=.02, col=BLK)
+overlay(TL, tlamp, TV, off=.0035, step=.03, edge=.015, uv=bbox_uv(tlamp, 'tail'))
+overlay(DE, rect(-.055, .99, .055, 1.032), REAR, off=.005, step=.2, edge=.03, uv=lambda x, h: uvD('crest')((.055-x)/.11, (h-.99)/.042), mirror=False)
+overlay(ME, rect(-.11, .928, .11, .940), REAR, off=.004, step=.2, edge=.03, col=(.75, .76, .78), mirror=False)
+overlay(DE, rect(-.48, .792, -.38, .832), REAR, off=.005, step=.2, edge=.03, uv=lambda x, h: uvD('st')((-.38-x)/.10, (h-.792)/.040), mirror=False)
+# the tailgate, narrower at the bottom
+overlay(TR, strip([(-.585, 1.0), (-.56, .88), (-.50, .77), (-.42, .71), (.42, .71), (.50, .77), (.56, .88), (.585, 1.0)], .005), REAR, off=.0008, step=.02, edge=.012, col=SL, mirror=False)
+df_ = angledm([('R', 0, .315), ('R', .60, .315), ('R', .70, .312), ('R', .74, .34), ('R', .62, .398), ('R', 0, .408)], -.25)
+overlay(TR, df_, view('rear', -.25), off=.003, step=.04, edge=.012, col=BLK)
+bl_ = full([(0, .338), (.52, .338), (.56, .36), (.50, .388), (0, .388)])
+overlay(PA, bl_, REAR, off=.0055, step=.05, edge=.015, mirror=False)                                          # body-colour diffuser blade
+for x in (.16, -.16):
+    p, n = on([(x, .345)], REAR); p = p[0]; B.box(PA, (x, .345, p[2]-.006), (.012, .055, .05), .003, mirror=False)
+for x in (-.30, -.40):                                 # twin tailpipes, right
+    p, n = on([(x, .356)], REAR); p = p[0]
+    B.lathe(ME, [(.036, -.05), (.039, .028), (.042, .034), (.039, .040), (.034, .036), (.034, -.01)], (x, .356, p[2]), (0, 0, -1), 20, col=(.30, .29, .28), mirror=False, angle=50)
+    B.lathe(TR, [(.034, .020), (0, .018)], (x, .356, p[2]), (0, 0, -1), 12, col=DRK, mirror=False)
+rf = angledm([('R', .70, .505), ('R', .742, .50), ('R', .775, .608), ('R', .735, .615)], -.45)
+overlay(TR, rf, view('rear', -.45), off=.002, step=.05, edge=.02, col=(.55, .02, .02))
+# roof spoiler: a blade off the back of the roof, overhanging the glass
 def roofh(f, x): return float(top(np.array([f]), np.array([x]))[0])
 blade = []
-for x in np.linspace(-.60, .60, 13):
-    h0 = roofh(-1.22, x); dr = .022*(abs(x)/.6)**2.5
-    blade.append([(x, h0-.012, -1.20), (x, h0+.006, -1.26), (x, h0-.004-dr, -1.42), (x, h0-.030-dr, -1.545), (x, h0-.046-dr, -1.535), (x, h0-.036-dr, -1.42), (x, h0-.030, -1.30)])
+for x in np.linspace(-.58, .58, 13):
+    r_ = lambda f: roofh(f, x); dr = roofh(-1.30, 0)-roofh(-1.30, x)
+    blade.append([(x, r_(-1.22)-.012, -1.22), (x, r_(-1.30)+.008, -1.30), (x, 1.378-dr, -1.50), (x, 1.345-dr, -1.66), (x, 1.328-dr, -1.65), (x, 1.305-dr, -1.57), (x, r_(-1.42)-.01, -1.42)])
 B.loft(PA, blade, True, True, angle=45, mirror=False)
-for sg in (1, -1):
-    x = .585*sg; h0 = roofh(-1.22, x)
-    B.prism(PA, [(-1.24, h0-.02), (-1.545, h0-.03), (-1.50, h0-.12), (-1.40, h0-.10)], x-.012, x+.012, .004, mirror=False)
-B.box(TL, (0, roofh(-1.22, 0)-.040, -1.535), (.22, .012, .012), .003, mirror=False)        # third brake light
+B.box(TL, (0, 1.322, -1.635), (.36, .012, .018), .003, mirror=False)        # third brake light
+B.box(TR, (0, 1.322, -1.631), (.42, .020, .016), .003, col=BLK, mirror=False)
+# aerial
+ap, an = on([(-1.10, 0)], TOP); ap = ap[0]
+B.lathe(TR, [(.016, -.01), (.014, .02), (0, .03)], tuple(ap), (0, 1, 0), 8, col=BLK, mirror=False)
+B.tube(TR, [tuple(ap+np.array([0, .02, 0])), (0, 1.595, -1.20)], [.0045, .0022], 5, col=BLK, mirror=False)
 # rear wiper
-wp, wn = on([(-1.765, 0)], TOP, .012); wp = wp[0]; wt, _ = on([(-1.53, .30)], TOP, .010); wt = wt[0]
+wp, wn = on([(-1.77, 0)], TOP, .012); wp = wp[0]; wt, _ = on([(-1.62, .30)], TOP, .010); wt = wt[0]
 B.lathe(TR, [(.018, -.01), (.016, .012), (0, .018)], tuple(wp), tuple(wn[0]), 10, col=BLK, mirror=False); B.tube(TR, [tuple(wp), tuple((wp+wt)/2+wn[0]*.01), tuple(wt)], [.007, .005, .004], 5, col=BLK, mirror=False)
 # ================================================================ cabin: floor, bulkheads, dash, seats, driver (right-hand drive)
 def sheet(q, col=INN, m=TR, mirror=True): B.poly(m, q, [(0, 1, 2, 3)], col=col, mirror=mirror, flip=False); B.poly(m, q, [(0, 1, 2, 3)], col=col, mirror=mirror, flip=True)
-sheet([(.74, .33, 1.0), (-.74, .33, 1.0), (-.74, .33, -1.78), (.74, .33, -1.78)], mirror=False)
+sheet([(.60, .33, .93), (-.60, .33, .93), (-.60, .33, -1.78), (.60, .33, -1.78)], mirror=False)
 sheet([(.70, .33, .93), (-.70, .33, .93), (-.70, .88, .93), (.70, .88, .93)], mirror=False)
 sheet([(.72, 1.035, -1.36), (-.72, 1.035, -1.36), (-.72, 1.035, -1.82), (.72, 1.035, -1.82)], col=(.02, .02, .022), mirror=False)    # parcel shelf
 B.prism(TR, [(.90, .925), (.62, .975), (.50, .95), (.48, .86), (.60, .78), (.90, .80)], -.70, .70, .02, col=(.03, .03, .033), mirror=False)
@@ -328,21 +356,25 @@ RT_, RIM, TW = .311, .232, .205
 def tyre(M):
     w = TW/2; prof = [(RIM-.004, w-.014), (RIM+.010, w-.004), (RIM+.035, w+.003), (RT_-.022, w), (RT_-.006, w-.014), (RT_, w-.036), (RT_, 0), (RT_, -w+.036), (RT_-.006, -w+.014), (RT_-.022, -w), (RIM-.004, -w+.014)]
     us, ut = uvD('side', 2), uvD('tread', 3); sid = {0: .0, 1: .10, 2: .42, 3: .84, 4: 1.0}; tv = [0, .12, .5, .88, 1]
-    M.lathe(DE, prof[:5], (0, 0, 0), (1, 0, 0), 40, uv=lambda i, j, s: us(1-j/s, sid[i]), angle=60, mirror=False, flip=True)
-    M.lathe(DE, prof[4:9], (0, 0, 0), (1, 0, 0), 40, uv=lambda i, j, s: ut(j/s, tv[i]), angle=60, mirror=False, flip=True)
+    M.lathe(DE, prof[:5], (0, 0, 0), (1, 0, 0), 30, uv=lambda i, j, s: us(1-j/s, sid[i]), angle=60, mirror=False, flip=True)
+    M.lathe(DE, prof[4:9], (0, 0, 0), (1, 0, 0), 30, uv=lambda i, j, s: ut(j/s, tv[i]), angle=60, mirror=False, flip=True)
     M.lathe(TR, prof[8:], (0, 0, 0), (1, 0, 0), 20, col=(.011, .011, .011), angle=60, mirror=False, flip=True)
 def wheel(M):
     tyre(M)
-    M.lathe(ME, [(RIM-.004, .090), (RIM+.004, .096), (RIM-.004, .099), (RIM-.014, .092), (RIM-.018, .075), (RIM-.030, .040), (RIM-.030, -.085), (RIM-.004, -.094)], (0, 0, 0), (1, 0, 0), 40, col=(.14, .14, .15), angle=50, mirror=False)
+    M.lathe(ME, [(RIM-.004, .090), (RIM+.004, .096), (RIM-.004, .099), (RIM-.014, .092), (RIM-.018, .075), (RIM-.030, .040), (RIM-.030, -.085), (RIM-.004, -.094)], (0, 0, 0), (1, 0, 0), 30, col=(.50, .50, .52), angle=50, mirror=False)
     M.lathe(ME, [(.065, -.010), (.165, -.010), (.165, -.034), (.065, -.034)], (0, 0, 0), (1, 0, 0), 30, col=(.36, .35, .34), angle=30, mirror=False, flip=True)
     M.lathe(TR, [(0, -.050), (RIM-.032, -.056)], (0, 0, 0), (1, 0, 0), 20, col=DRK, mirror=False, flip=True)
     M.lathe(ME, [(.062, .052), (.062, .074), (.052, .080), (.028, .080), (0, .082)], (0, 0, 0), (1, 0, 0), 20, col=(.10, .10, .11), mirror=False)
-    for i in range(10):                                # five split spokes
-        a = 2*math.pi*(i//2)/5+(.105 if i % 2 else -.105); c, s = math.cos(a), math.sin(a); R = lambda x, r, t: (x, r*c-t*s, r*s+t*c); rg = []
-        for k in (0, .5, 1):
-            r = lerp(.058, RIM-.012, k); w = lerp(.030, .022, k)/2; tw = lerp(.0, .010, k)*(1 if i % 2 else -1); d = lerp(.080, .060, k**1.3)
-            rg.append([R(d-.024, r, tw+w), R(d, r, tw+w*.8), R(d, r, tw-w*.8), R(d-.024, r, tw-w)])
-        M.loft(ME, rg, False, False, col=(.10, .10, .108), angle=35, mirror=False, flip=False)
+    for i in range(5):                                 # five spokes, each splitting into a V towards the rim
+        a0 = 2*math.pi*i/5
+        def arm(da0, da1, k0, k1, w0, w1):
+            rg = []
+            for k in np.linspace(k0, k1, 3):
+                t = (k-k0)/(k1-k0); a = a0+lerp(da0, da1, t); c, s_ = math.cos(a), math.sin(a); r = lerp(.050, RIM-.010, k); w = lerp(w0, w1, t)/2; d = lerp(.082, .062, k**1.3)
+                P = lambda x, tt: (x, r*c-tt*s_, r*s_+tt*c); rg.append([P(d-.026, w), P(d, w*.85), P(d, -w*.85), P(d-.026, -w)])
+            M.loft(ME, rg, True, True, col=(.62, .62, .64), angle=35, mirror=False, flip=False)
+        arm(0, 0, 0, .42, .046, .040)
+        for sg in (1, -1): arm(sg*.035, sg*.20, .30, 1, .026, .026)
 WF = Model(); wheel(WF)
 def caliper(sg):
     M = Model(); ring = lambda r, x: [(x, r*math.cos(a), r*math.sin(a)) for a in np.linspace(math.pi*.62, math.pi*1.18, 9)]
@@ -356,7 +388,7 @@ def place(M, x, f, yaw):
     return W_
 for k, v in B.parts.items(): print(f'  {k:18s} {len(v.t):6d}')
 body, wt = B.tris(), WF.tris()*4; print(f'TRIANGLES body {body} + wheels {wt} = {body+wt}   {time.time()-T0:.1f}s')
-assert body+wt < 34000
+assert body+wt < 30000
 if not QUICK:
     bake_ao([B], [B]+[place(WF, s*TX_, f, s < 0) for f in (AX, -AX) for s in (1, -1)], rays=48, dist=.75, floor=.12, gain=1.0, skip=(GL, HL, TL)); bake_ao([WF], [WF], rays=32, dist=.12, floor=.15, ground=False)
     print(f'AO {time.time()-T0:.1f}s')
@@ -366,7 +398,7 @@ for i, v in enumerate(P.v):                            # road dirt low down
 dt = TX.detail_textures(); print(f'textures {time.time()-T0:.1f}s', [len(x)//1024 for x in dt], 'KB')
 imgs = [(n, b, 'image/webp') for n, b in zip(('detail', 'detail_n', 'detail_orm'), dt)]; tx = lambda i: {'index': i}
 pbr = lambda c=(1, 1, 1, 1), r=1.0, m=0.0, **k: {'pbrMetallicRoughness': {'baseColorFactor': list(c), 'roughnessFactor': r, 'metallicFactor': m, **k}}
-mats = {PA: pbr((.045, .20, .62, 1), .26, .35), DE: {**pbr(m=1.0, baseColorTexture=tx(0), metallicRoughnessTexture=tx(2)), 'normalTexture': tx(1), 'alphaMode': 'MASK', 'alphaCutoff': .45},
+mats = {PA: pbr((.80, .020, .008, 1), .22, .30), DE: {**pbr(m=1.0, baseColorTexture=tx(0), metallicRoughnessTexture=tx(2)), 'normalTexture': tx(1), 'alphaMode': 'MASK', 'alphaCutoff': .45},
         TR: pbr(r=.5), ME: pbr(r=.34, m=.85), GL: {**pbr((.025, .035, .042, .55), .04), 'alphaMode': 'BLEND'},
         HL: {**pbr(r=.08, baseColorTexture=tx(0)), 'normalTexture': tx(1), 'emissiveFactor': [.25, .25, .25], 'emissiveTexture': tx(0)},
         TL: {**pbr(r=.12, baseColorTexture=tx(0)), 'normalTexture': tx(1), 'emissiveFactor': [1, .04, .03], 'emissiveTexture': tx(0)}}

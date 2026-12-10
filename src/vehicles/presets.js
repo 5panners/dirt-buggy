@@ -167,7 +167,7 @@ PRESETS.push(makeVehicle({
   short: 'Pepper', name: 'Pepper ST', blurb: 'Front-drive hot hatch. Light and eager: it pulls itself out of corners, and the tail comes round when you lift.',
   description: 'Three-door hot hatchback: 1,260 kg with driver, 1.5 turbo three-cylinder, about 200 hp, 6-speed, limited-slip front differential, sports suspension. No assists.',
   figures: { drive: 'FWD', hp: 199, kg: 1260, sprint: 7.3, top: 215 },
-  color: 0x2a62d0, accent: 0xe8e8e8, style: 'rally', raceNumber: '7',
+  color: 0xe8241a, accent: 0xe8e8e8, style: 'rally', raceNumber: '7',
   model: { url: 'assets/models/hatch.glb', prefix: 'Hatch_', brakeMaterial: 'Hatch_Taillight', env: 0.6, headlight: 0.18, glowIn: 0.03, noShadow: 'Metal|Detail|Headlight|Taillight|Glass' },
   view: { hood: [0.71, 0.82] },
   body: {
