@@ -100,7 +100,7 @@ export function tileInstanced(root, { cell = 200, minSpread = 250 } = {}) {
       const t = new THREE.InstancedMesh(im.geometry, im.material, idx.length);
       idx.forEach((i, k) => { im.getMatrixAt(i, m4); t.setMatrixAt(k, m4); if (im.instanceColor) { im.getColorAt(i, c); t.setColorAt(k, c); } });
       t.position.copy(im.position); t.quaternion.copy(im.quaternion); t.scale.copy(im.scale);
-      t.castShadow = im.castShadow; t.receiveShadow = im.receiveShadow; t.renderOrder = im.renderOrder; t.frustumCulled = true;
+      t.castShadow = im.castShadow; t.receiveShadow = im.receiveShadow; t.customDepthMaterial = im.customDepthMaterial; t.renderOrder = im.renderOrder; t.frustumCulled = true;
       t.computeBoundingSphere();
       im.parent.add(t);
     }

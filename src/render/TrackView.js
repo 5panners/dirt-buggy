@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { makeForest } from './Trees.js';
 import { Crowd } from './Crowd.js';
 import { SURFACES, SURF } from '../world/Surfaces.js';
 import { valueNoise } from '../world/noise.js';
@@ -376,28 +377,25 @@ export class TrackView {
       head.add(housing, lens, visor);
       this.scene.add(pole, head);
     }
-    // trees round the outside, beyond the fence; a few in the infield
-    const trunks = [], crowns = [];
+    // trees round the outside, beyond the fence; a few in the infield: oaks and beeches, mostly in loose groups like parkland
+    const trees = [];
     const ok = (x, z) => { const info = w.trackInfo(x, z); return Math.abs(x) < w.half - 4 && Math.abs(z) < w.half - 4 && (info.index < 0 || info.dist > w.track[info.index].w / 2 + 14) && !this._inStand(x, z); };
     const R = w.map.R, Hs = (w.map.straight ?? 300) / 2;
-    let tries = 0;
-    const nTrees = Math.round(260 * Math.min(2.2, (w.size / 560) ** 2));
-    while (trunks.length < nTrees && tries++ < 5000 * nTrees / 260) {
-      const x = (Math.random() - 0.5) * w.size * 0.98, z = (Math.random() - 0.5) * w.size * 0.98;
+    const nTrees = Math.round(600 * Math.min(2.2, (w.size / 560) ** 2));
+    const plant = (x, z, kind) => {
       const inside = R && Math.abs(x) < R - 20 && Math.abs(z) < Hs + R - 20;   // an oval's infield: only a few
-      if (!ok(x, z) || (inside && Math.random() < 0.85)) continue;
-      const y = w.heightAt(x, z), hgt = 6 + Math.random() * 7;
-      trunks.push([x, y, z, hgt]); crowns.push([x, y + hgt, z, 2.2 + Math.random() * 1.8]);
+      if (!ok(x, z) || (inside && Math.random() < 0.85)) return false;
+      trees.push({ kind, x, y: w.heightAt(x, z) - 0.15, z, scale: 0.62 + Math.random() * 0.3, turn: Math.random() * 6.283, variant: Math.random() * 64 | 0 });
+      return true;
+    };
+    for (let tries = 0; trees.length < nTrees && tries < 20 * nTrees; tries++) {
+      const x = (Math.random() - 0.5) * w.size * 0.98, z = (Math.random() - 0.5) * w.size * 0.98, kind = Math.random() < 0.6 ? 'oak' : 'beech';
+      if (!plant(x, z, kind) || Math.random() < 0.3) continue;                 // some stand alone
+      for (let k = 2 + Math.random() * 6 | 0; k > 0; k--) {                    // the rest gather a small wood round them
+        const a = Math.random() * 6.283, d = 7 + Math.random() * 16;
+        plant(x + Math.cos(a) * d, z + Math.sin(a) * d, Math.random() < 0.7 ? kind : kind === 'oak' ? 'beech' : 'oak');
+      }
     }
-    const d = new THREE.Object3D(), c = new THREE.Color();
-    const tm = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18, 0.28, 1, 6), new THREE.MeshStandardMaterial({ color: 0x5a4030, roughness: 1 }), trunks.length);
-    const cm = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 1), new THREE.MeshStandardMaterial({ roughness: 0.9, flatShading: true }), crowns.length);
-    trunks.forEach(([x, y, z, h], i) => { d.position.set(x, y + h / 2, z); d.scale.set(1, h, 1); d.rotation.set(0, 0, 0); d.updateMatrix(); tm.setMatrixAt(i, d.matrix); });
-    crowns.forEach(([x, y, z, r], i) => {
-      d.position.set(x, y, z); d.scale.set(r, r * 1.35, r); d.rotation.set(0, Math.random() * 6, 0); d.updateMatrix(); cm.setMatrixAt(i, d.matrix);
-      c.setHSL(0.24 + Math.random() * 0.08, 0.45, 0.2 + Math.random() * 0.1); cm.setColorAt(i, c);
-    });
-    tm.castShadow = cm.castShadow = true;
-    this.scene.add(tm, cm);
+    this.scene.add(makeForest(trees));
   }
 }

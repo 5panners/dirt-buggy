@@ -66,9 +66,10 @@ no calibration for this track and learn the car's grip as they drive. `node tool
 headless race (`node tools/race-test.mjs 2 oval rascal mix` with alternating cars).
 Gamepads work too (same default mapping as the Vehicle Sim).
 
-## Trees (not on any circuit yet)
+## Trees
 
-`src/render/Trees.js` gives cheap oaks and beeches for placing by the hundred: each tree is three upright planes crossed
+Every circuit's parkland is oaks and beeches from `src/render/Trees.js` (500 to 1,300 of them, standing alone or in
+small woods), placed in `TrackView._lightsAndTrees`. They are cheap enough to place by the hundred: each tree is three upright planes crossed
 at 60 degrees (12 triangles), carrying pictures of a detailed 3D tree taken from the same three directions. Each of the
 eight variants is one InstancedMesh, so a whole wood is eight draw calls; they cast cut-out shadows.
 `makeForest([{ kind, x, y, z, scale, turn, variant }])` returns the group.
