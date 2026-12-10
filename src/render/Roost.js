@@ -83,7 +83,7 @@ export class Roost {
   update(dt, cars) {
     this.material.uniforms.scale.value = innerHeight * Math.min(devicePixelRatio, 2) * 0.85;
     if (dt <= 0) return;
-    for (const { vehicle } of cars) if (OFF_ROAD.has(vehicle.config.style)) for (const w of vehicle.wheels) if (w.axle === 'rear' || vehicle.config.drivetrain.layout === 'AWD') this._spray(w, dt);
+    for (const { vehicle } of cars) if (OFF_ROAD.has(vehicle.config.style)) for (const w of vehicle.wheels) { const L = vehicle.config.drivetrain.layout; if (L === 'AWD' || (L === 'FWD' ? w.axle === 'front' : w.axle === 'rear')) this._spray(w, dt); }   // the driven wheels
     this.points.visible = this.alive > 0;                        // nothing in the air: nothing to draw
     if (!this.alive) return;
     const P = this.pos, V = this.vel, C = this.col, L = this.life, hang = Math.exp(-dt * 2.4), fly = Math.exp(-dt * 0.9);
