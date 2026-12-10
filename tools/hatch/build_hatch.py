@@ -47,13 +47,14 @@ CA = VP([-1.9, -1.4, -1.0, .1, .5, 1.0, 1.3, 2.0], [.07, .065, .062, .062, .075,
 CW = VP([-1.9, -1.4, -.5, .1, .6, 1.0, 1.4, 2.0], [.60, .62, .64, .64, .70, .78, .82, .80])         # ... over this half width
 def top(F, X): return C(F)-CA(F)*np.minimum(np.abs(X)/CW(F), 1.5)**2.3
 # half width: plan shape, tumblehome low down, a ledge under the windows, the glasshouse leaning in
-WP = VP([-1.99, -1.94, -1.84, -1.60, -.5, .8, 1.55, 1.82, 1.97, 2.08], [.66, .76, .82, .855, .867, .867, .86, .835, .76, .62])
-GL_ = VP([.14, .20, .26, .32, .42, .55, .70, .85, .95, 1.05], [.80, .875, .935, .968, .990, 1.0, 1.0, .984, .962, .942])
+WP = VP([-1.99, -1.94, -1.84, -1.60, -.5, .8, 1.55, 1.82, 1.97, 2.08], [.71, .795, .84, .862, .867, .867, .86, .835, .76, .62])
+GL_ = VP([.14, .20, .26, .32, .42, .55, .70, .85, .95, 1.05], [.80, .875, .935, .968, .990, 1.0, 1.0, .987, .970, .954])
 HB = VP([1.15, 1.07, .80, .50, .12, -.20, -.42, -.56, -.80, -1.05, -1.20, -1.32, -1.42, -1.55, -1.70, -1.95], [.885, .90, .937, .969, .996, 1.018, 1.04, 1.048, 1.082, 1.13, 1.19, 1.25, 1.21, 1.11, 1.045, 1.035])   # beltline (bottom of the windows)
 HC = VP([2.0, 1.6, 1.0, 0, -1.0, -1.5, -1.95], [.80, .85, .875, .895, .935, .97, .96])                       # the shoulder crease
-HLN = VP([1.15, .80, .0, -.60, -1.0, -1.5, -1.95], [.885, .935, .99, 1.02, 1.02, 1.0, 1.0])     # where the glasshouse starts to lean in
+HLN = VP([1.15, .80, .0, -.60, -1.0, -1.4, -1.7, -1.95], [.885, .935, .99, 1.02, 1.025, 1.04, 1.06, 1.065])     # where the glasshouse starts to lean in
 def width(F, H):
-    hb = HB(F); u = H-np.minimum(hb, HLN(F)); w = WP(F)*GL_(H)-.022*ss((H-hb+.004)/.022)-.60*spv(u, .018)-.25*spv(u, .018)**2
+    hb = HB(F); u = H-np.minimum(hb, HLN(F)); rq = ss((-F-1.30)/.40); k = .018+.035*rq      # rq: the rear quarter, where the pillar flows smoothly into the lamps
+    w = WP(F)*GL_(H)-.022*(1-rq)*ss((H-hb+.004)/.022)-.60*spv(u, k)-.25*spv(u, k)**2
     w += .007*np.exp(-((H-HC(F))/.009)**2)*ss((hb-.02-H)/.03)
     for c in (AX, -AX):                                # arch flares
         r = np.hypot(F-c, H-HUB); w += .016*np.exp(-((r-RA-.032)/.034)**2)*ss((.92-H)/.12)
@@ -68,14 +69,14 @@ def grille_mask(X, H):
     return np.maximum(up, lo)
 def front(X, H): return FC(H)-FR(H)*(np.abs(X)/.87)**2.6-.008*grille_mask(X, H)
 RC = VP([.18, .24, .33, .55, .66, .90, 1.0, 1.08], [-1.89, -1.95, -1.975, -1.974, -1.948, -1.92, -1.885, -1.82])
-def rear(X, H): return RC(H)+.28*(np.abs(X)/.87)**2.6
+def rear(X, H): return RC(H)+.10*(np.abs(X)/.87)**2+.16*(np.abs(X)/.87)**6
 BOT = VP([-2.0, -1.80, -1.60, -1.40, 1.6, 2.1], [.31, .28, .22, .19, .19, .165])
 def nrm2(fn, a, b, e=1e-3):
     fa = (fn(a+e, b)-fn(a-e, b))/(2*e); fb = (fn(a, b+e)-fn(a, b-e))/(2*e); return np.sqrt(1+fa*fa+fb*fb)
 def sdf(X, H, F):
     dt = (H-top(F, X))/nrm2(top, F, X); ds = (np.abs(X)-width(F, H))/nrm2(width, F, H)
     df = (F-front(X, H))/nrm2(front, X, H); dr = (rear(X, H)-F)/nrm2(rear, X, H); db = BOT(F)-H
-    d = smax(dt, ds, .075); d = smax(d, df, .085); d = smax(d, dr, .06); d = smax(d, db, .035)
+    d = smax(dt, ds, .075); d = smax(d, df, .085); d = smax(d, dr, .04); d = smax(d, db, .035)
     for c in (AX, -AX):
         r = np.hypot(F-c, H-HUB); d = smax(d, -np.maximum(r-RA, .60-np.abs(X)), .014)
     return d
