@@ -1,4 +1,6 @@
 import { BOT_SKILLS } from '../game/BotDriver.js';
+import { BOTS } from '../game/Race.js';
+import { PRESETS } from '../vehicles/presets.js';
 import { RES_SCALES } from '../render/Graphics.js';
 
 export const MAX_BOTS = 10;
@@ -12,11 +14,19 @@ function listenAt(mode, t) {
   if (mode === 6) { const p = t % 4.5; return p < 3 ? [p / 3, 1] : [1 - (p - 3) / 1.5, 0]; }
   const p = t % 1.6; return p < 0.18 ? [0.75 * p / 0.18, 1] : [0.75 * Math.exp(-(p - 0.18) * 3.5), 0];
 }
+// what a bot slot can drive: your car (whichever you pick) or a particular one
+const CARS = ['same', ...PRESETS.map((p) => p.id)], carName = (id) => (id === 'same' ? 'Your car' : PRESETS.find((p) => p.id === id).short);
+// the whole field at once; picking cars slot by slot shows as Custom
+const FIELDS = [
+  ['All your car', () => 'same'],
+  ...PRESETS.map((p) => [`All ${p.short}`, () => p.id]),
+  ['Alternating', (i) => PRESETS[i % PRESETS.length].id],
+];
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x));
 
 /**
  * The Esc panel (or a controller's Start), in three tabs:
- *  Race      how many bots (0-10), their difficulty and the number of laps, then start
+ *  Race      how many bots (0-10), their difficulty, the number of laps and the car in each bot's slot, then start
  *  Graphics  time of day (fixed or running), sun and moon brightness, shadow distance, resolution scale
  *  Engine    every setting of the engine sound, with Listen to hear it at set revs while the game is paused
  * Mouse, keyboard (arrows, Enter, Q/E for the tabs) or controller (d-pad or stick, A, LB/RB for the tabs).
@@ -36,11 +46,22 @@ export class RacePanel {
       step: (d) => { app.audio.setTune(key, +clamp(Math.round((tune()[key] + d * stepSize) / stepSize) * stepSize, min, max).toFixed(4)); hear(); },
     });
     const times = (v) => `${v.toFixed(2)}×`, pct = (v) => `${Math.round(v * 100)}%`, hz = (v) => (v >= 1000 ? `${(v / 1000).toFixed(v % 1000 ? 2 : 0)} kHz` : `${Math.round(v)} Hz`), db = (v) => `${v > 0 ? '+' : ''}${v} dB`;
+    const fieldIs = (s) => FIELDS.findIndex(([, f]) => s.cars.slice(0, s.bots).every((c, i) => c === f(i)));
+    const slot = (i) => ({
+      slot: true, label: `<em>P${i + 1}</em><i style="background:#${BOTS[i][1].toString(16).padStart(6, '0')}"></i>${BOTS[i][0]}`, hidden: () => i >= app.raceSettings.bots,
+      get: () => carName(app.raceSettings.cars[i]),
+      step: (d) => { const s = app.raceSettings; s.cars[i] = CARS[(CARS.indexOf(s.cars[i]) + d + CARS.length) % CARS.length]; app.raceSettings = s; },
+    });
     this.rows = {
       race: [
         { label: 'Bots', get: () => { const s = app.raceSettings; return s.bots === 0 ? 'None (time trial)' : String(s.bots); }, step: (d) => { const s = app.raceSettings; app.raceSettings = { ...s, bots: clamp(s.bots + d, 0, MAX_BOTS) }; }, bar: () => app.raceSettings.bots / MAX_BOTS },
         { label: 'Difficulty', get: () => BOT_SKILLS[app.raceSettings.skill].name, step: (d) => { const s = app.raceSettings; app.raceSettings = { ...s, skill: (s.skill + d + BOT_SKILLS.length) % BOT_SKILLS.length }; } },
         { label: 'Laps', get: () => String(app.raceSettings.laps), step: (d) => { const s = app.raceSettings, i = Math.max(0, LAP_CHOICES.indexOf(s.laps)); app.raceSettings = { ...s, laps: LAP_CHOICES[clamp(i + d, 0, LAP_CHOICES.length - 1)] }; } },
+        { label: 'Bot cars', hidden: () => !app.raceSettings.bots, get: () => FIELDS[fieldIs(app.raceSettings)]?.[0] ?? 'Custom', step: (d) => {
+          const s = app.raceSettings, at = fieldIs(s), i = at < 0 ? (d > 0 ? 0 : FIELDS.length - 1) : (at + d + FIELDS.length) % FIELDS.length;
+          app.raceSettings = { ...s, cars: s.cars.map((_, k) => FIELDS[i][1](k)) };
+        } },
+        ...Array.from({ length: MAX_BOTS }, (_, i) => slot(i)),
         { id: 'start', button: true, label: () => (app.race ? 'Restart race' : 'Start race'), act: () => { this.close(); app.startRace(); } },
         { id: 'end', button: true, label: () => 'End race', act: () => { this.close(); app.endRace(); }, hidden: () => !app.race },
         { id: 'circuit', button: true, label: () => `Change vehicle or circuit (${app.vehicle.config.short}, ${app.world.map.name})`, act: () => app.changeCircuit() },
@@ -136,21 +157,23 @@ export class RacePanel {
     this.sel = Math.min(this.sel, rows.length);
     const race = app.race;
     const hint = this.tab === 'race'
-      ? (race ? `Racing now: ${race.bots.length} bot${race.bots.length === 1 ? '' : 's'}, ${race.laps} laps. Changes apply when you start or restart.` : `Set up a race on ${app.world.map.name}. Every bot drives a ${app.vehicle.config.short} with your setup; you start at the back.`)
+      ? (race ? `Racing now: ${race.bots.length} bot${race.bots.length === 1 ? '' : 's'}, ${race.laps} laps. Changes apply when you start or restart.` : `Set up a race on ${app.world.map.name}. You drive the ${app.vehicle.config.short} and start at the back; pick a car for each bot below.`)
       : this.tab === 'engine' ? 'Your engine plays as you change things (Listen picks the revs, or Off). Changes are kept in this browser.'
       : 'Changes show straight away and are kept in this browser. Resolution Auto lowers it when the frame rate drops.';
-    this.root.innerHTML = `<div class="rp ${this.tab === 'engine' ? 'compact' : ''}">
+    this.root.innerHTML = `<div class="rp ${this.tab === 'engine' ? 'compact' : this.tab === 'race' ? 'racing' : ''}">
       <div class="rp-tabs ${this.sel === 0 ? 'sel' : ''}" data-i="0">${TABS.map(([id, name]) => `<button class="tab ${id === this.tab ? 'on' : ''}" data-tab="${id}">${name}</button>`).join('')}</div>
       <p class="hint">${hint}</p>
       ${rows.map((r, k) => {
-        const i = k + 1;
+        const i = k + 1, slots = rows.filter((q) => q.slot).length;
         if (r.button) return `<button class="rp-btn ${i === this.sel ? 'sel' : ''} ${r.id}" data-i="${i}">${r.label()}</button>`;
         const bar = r.bar ? `<div class="rp-bar ${r.sky ? 'sky' : ''}"><div style="width:${(clamp(r.bar(), 0, 1) * 100).toFixed(1)}%"></div></div>` : '';
+        // the bot slots sit in two columns, read down the first and then the second
+        if (r.slot) return `${rows[k - 1].slot ? '' : `<div class="rp-slots" style="grid-template-rows:repeat(${Math.ceil(slots / 2)}, auto)">`}<div class="rp-slot ${i === this.sel ? 'sel' : ''}" data-i="${i}"><span class="l">${r.label}</span><button class="arr" data-i="${i}" data-d="-1" aria-label="Previous car">◀</button><b>${r.get()}</b><button class="arr" data-i="${i}" data-d="1" aria-label="Next car">▶</button></div>${rows[k + 1].slot ? '' : '</div>'}`;
         return `${r.head ? `<h3 class="rp-head">${r.head}</h3>` : ''}<div class="rp-row ${i === this.sel ? 'sel' : ''}" data-i="${i}"><span class="l">${r.label}</span><button class="arr" data-i="${i}" data-d="-1">◀</button><b>${r.get()}${bar}</b><button class="arr" data-i="${i}" data-d="1">▶</button></div>`;
       }).join('')}
       <p class="keys">↑↓ choose · ←→ change · Q / E or LB / RB: tabs · Enter / A select · Esc / B close</p>
     </div>`;
-    this.root.querySelector('.rp-row.sel, .rp-btn.sel')?.scrollIntoView({ block: 'nearest' });
+    this.root.querySelector('.rp-row.sel, .rp-slot.sel, .rp-btn.sel')?.scrollIntoView({ block: 'nearest' });
     this.root.querySelectorAll('[data-tab]').forEach((el) => { el.onclick = (e) => { e.stopPropagation(); this.tab = el.dataset.tab; this.sel = 0; this.render(); }; });
     this.root.querySelectorAll('[data-i]').forEach((el) => {
       if (el.classList.contains('rp-tabs')) return;

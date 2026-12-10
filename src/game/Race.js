@@ -2,8 +2,10 @@ import { Vehicle } from '../physics/Vehicle.js';
 import { BotDriver, BOT_SKILLS, collideCars } from './BotDriver.js';
 import { gridSlots } from './RaceStart.js';
 import { LapTimer } from './LapTimer.js';
+import { vehicleById } from '../vehicles/presets.js';
 
-// 14 opponents, each in its own colour; every one drives your car with exactly your setup
+// 14 opponents, each in its own colour. Each drives the car picked for its slot (by default yours); any bot in the same
+// model as you has exactly your setup
 export const BOTS = [
   ['Blaze', 0x1e88e5], ['Moss', 0x43a047], ['Rusty', 0xfb8c00], ['Violet', 0x8e24aa], ['Sunny', 0xfdd835], ['Splash', 0x00acc1], ['Rosa', 0xe91e63],
   ['Coal', 0x37474f], ['Snowy', 0xeceff1], ['Lime', 0xc0ca33], ['Cocoa', 0x795548], ['Navy', 0x283593], ['Coral', 0xff7043], ['Mint', 0x26a69a],
@@ -13,10 +15,11 @@ const hex = (c) => '#' + c.toString(16).padStart(6, '0');
 
 /**
  * A race against the bots (the Vehicle Sim's AI driver): grid, lights, positions by distance covered, laps and the finish.
+ * cars: a vehicle id per bot slot ('same' or nothing = your car); configFor(id) gives the setup of a model you aren't driving.
  * Rendering is injected (makeView) so the same class runs in the headless test.
  */
 export class Race {
-  constructor(world, player, { bots = 10, skill = 2, laps = 5, slot = null, makeView = null } = {}) {
+  constructor(world, player, { bots = 10, skill = 2, laps = 5, slot = null, makeView = null, cars = [], configFor = vehicleById } = {}) {
     this.world = world; this.player = { name: 'You', color: '#ffc20e', isPlayer: true, vehicle: player, lap: new LapTimer(world) };
     this.settings = { bots, skill, laps };
     this.solo = bots === 0;                                  // no bots: a timed run over the laps
@@ -27,8 +30,8 @@ export class Race {
     let k = 0;
     for (let g = 0; g < n; g++) {
       if (g === this.myGrid) continue;
-      const [name, color] = BOTS[k++];
-      const vehicle = new Vehicle(structuredClone(player.config), world);
+      const pick = cars[k] ?? 'same', [name, color] = BOTS[k++];
+      const vehicle = new Vehicle(structuredClone(pick === 'same' || pick === player.config.id ? player.config : configFor(pick)), world);
       vehicle.assists = { ...player.assists, autoGearbox: true, autoClutch: true };
       // a small spread of pace so the field strings out instead of running as one block
       const driver = new BotDriver(world, vehicle, BOT_SKILLS[skill], { calibrated: false, paceBias: 0.97 + 0.05 * Math.random() });
@@ -39,14 +42,17 @@ export class Race {
   }
 
   get skill() { return BOT_SKILLS[this.settings.skill]; }
+  /** more than one model on the grid */
+  get mixed() { return this.bots.some((b) => b.vehicle.config.id !== this.player.vehicle.config.id); }
   get cars() { return [this.player, ...this.bots]; }
 
   setSkill(i) { this.settings.skill = i; for (const b of this.bots) b.driver.setSkill(BOT_SKILLS[i]); }
 
-  /** the bots get your current setup (after a change in the developer tab), keeping the grip they have learned */
+  /** the bots in the same model as you get your current setup (after a change in the developer tab), keeping the grip they have learned */
   syncSpec() {
     const pv = this.player.vehicle;
     for (const b of this.bots) {
+      if (b.vehicle.config.id !== pv.config.id) continue;
       const v = b.vehicle, d = b.driver, keep = { ...v.assists }, grip = d.carGrip / d.peak;
       v.setConfig(structuredClone(pv.config)); v.assists = keep; v.directSteer = true;
       d.peak = Math.min(v.config.tires.front.peakFrictionY, v.config.tires.rear.peakFrictionY);
@@ -131,18 +137,19 @@ export class Race {
 
   /** the running order down the side of the screen */
   towerHtml() {
-    return this.standings().map((c, i) => `<div class="${c.isPlayer ? 'me' : ''}"><span>${i + 1}</span><i style="background:${c.color}"></i>${c.name}</div>`).join('');
+    const mixed = this.mixed;
+    return this.standings().map((c, i) => `<div class="${c.isPlayer ? 'me' : ''}"><span>${i + 1}</span><i style="background:${c.color}"></i>${c.name}${mixed ? `<em>${c.vehicle.config.short}</em>` : ''}</div>`).join('');
   }
 
   resultsHtml() {
-    const f = LapTimer.fmt, st = this.standings(), win = st[0];
+    const f = LapTimer.fmt, st = this.standings(), win = st[0], mixed = this.mixed;
     const rows = st.map((c, i) => {
       const time = c.finishTime !== null ? (i === 0 ? f(c.finishTime) : `+${(c.finishTime - win.finishTime).toFixed(3)}`) : `lap ${this.lapOf(c)}`;
-      return `<tr class="${c.isPlayer ? 'me' : ''}"><td>P${i + 1}</td><td><i style="background:${c.color}"></i>${c.name}</td><td>${time}</td><td>${f(c.bestLap)}</td></tr>`;
+      return `<tr class="${c.isPlayer ? 'me' : ''}"><td>P${i + 1}</td><td><i style="background:${c.color}"></i>${c.name}</td>${mixed ? `<td>${c.vehicle.config.short}</td>` : ''}<td>${time}</td><td>${f(c.bestLap)}</td></tr>`;
     }).join('');
     const me = st.indexOf(this.player) + 1;
     if (this.solo) return `<h2>Finished</h2><table><tr><th>Time</th><th>Best lap</th></tr><tr class="me"><td>${f(this.player.finishTime)}</td><td>${f(this.player.bestLap)}</td></tr></table><p class="dim">O: race again · Esc: race panel</p>`;
-    return `<h2>${me === 1 ? 'Winner!' : `Finished P${me}`}</h2><table><tr><th></th><th>Driver</th><th>Time</th><th>Best lap</th></tr>${rows}</table><p class="dim">O: race again · Esc: race panel</p>`;
+    return `<h2>${me === 1 ? 'Winner!' : `Finished P${me}`}</h2><table><tr><th></th><th>Driver</th>${mixed ? '<th>Car</th>' : ''}<th>Time</th><th>Best lap</th></tr>${rows}</table><p class="dim">O: race again · Esc: race panel</p>`;
   }
 
   dispose() { for (const b of this.bots) b.view?.dispose?.(); this.bots = []; this._all = null; }

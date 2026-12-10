@@ -117,8 +117,8 @@ export class DevPanel {
   }
 
   /** the car's config at startup: the preset with any saved tweaks; also restores saved surface values */
-  static savedConfig() {
-    const base = savedVehicle(); let cfg = structuredClone(base);
+  static savedConfig(base = savedVehicle()) {
+    let cfg = structuredClone(base);
     try {
       const s = JSON.parse(localStorage.getItem(cfgKey(base.id)) || 'null');
       if (s) cfg = { ...deepMerge(base, s.config), ...looks(base) };
@@ -144,7 +144,7 @@ export class DevPanel {
     const v = this.app.vehicle, assists = v.assists;
     v.setConfig(cfg); v.assists = assists;
     this._save();
-    this.app.race?.syncSpec();                           // the bots always drive your exact setup
+    this.app.race?.syncSpec();                           // bots in the same model always drive your exact setup
   }
 
   resetAll() {

@@ -108,7 +108,7 @@ export class CircuitSelect {
       this.root.innerHTML = `
         <h1>DIRT <span>BUGGY</span></h1>
         <div class="garage">
-          <div class="stage"><canvas aria-label="The chosen vehicle on a turntable; drag to spin it"></canvas></div>
+          <div class="stage"><canvas aria-label="The chosen vehicle on a turntable; drag to spin it"></canvas><span class="wait" hidden>Loading…</span></div>
           <div class="spec"></div>
         </div>
         <div class="cards"></div>

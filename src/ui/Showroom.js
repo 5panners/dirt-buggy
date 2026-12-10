@@ -51,9 +51,11 @@ export class Showroom {
     if (this.drag === undefined) this.yaw += this.spin * dt;
     this.table.rotation.y = this.yaw;
     this.camera.position.set(0, 2.1, 9.8); this.camera.lookAt(0, 0.58, 0);
+    const wait = this.canvas.nextElementSibling; if (wait) wait.hidden = !this.current?.view.loading;
+    if (this.current) this.current.view.blob.visible = !this.current.view.loading;
     this.current?.view.update(this.current.vehicle, 0);
     this.renderer.render(this.scene, this.camera);
   }
 
-  dispose() { this.renderer.setAnimationLoop(null); this.renderer.dispose(); this.renderer.forceContextLoss(); this.cars.clear(); }
+  dispose() { this.canvas.style.visibility = 'hidden'; this.renderer.setAnimationLoop(null); this.renderer.dispose(); this.renderer.forceContextLoss(); this.cars.clear(); }
 }

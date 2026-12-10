@@ -8,14 +8,19 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 const modelLoads = new Map(), modelsReady = new Map();
 export function loadModel(url) {
   if (!modelLoads.has(url)) {
-    modelLoads.set(url, new GLTFLoader().loadAsync(url).then((g) => { modelsReady.set(url, g.scene); return g.scene; }));
+    modelLoads.set(url, new GLTFLoader().loadAsync(url).then((g) => { modelsReady.set(url, g.scene); return g.scene; }, (e) => { modelLoads.delete(url); throw e; }));   // (a failed download can be tried again)
   }
   return modelLoads.get(url);
+}
+/** the models these vehicles need: null if they are all here, else a promise that settles once each has arrived or failed */
+export function awaitModels(configs) {
+  const urls = [...new Set(configs.map((c) => c.model?.url).filter((u) => u && !modelsReady.has(u)))];
+  return urls.length ? Promise.allSettled(urls.map(loadModel)) : null;
 }
 
 // Procedural car model built from the vehicle config, so any data-defined car
 // gets a matching (placeholder) visual. Cars with `model: { url, prefix }` swap
-// in a glTF once it has loaded (the procedural body is the fallback meanwhile).
+// in a glTF once it has loaded; nothing is drawn until then, and the procedural body only if the download fails.
 export class CarView {
   constructor(scene) {
     this.scene = scene;
@@ -154,14 +159,20 @@ export class CarView {
     batchStatic(this.group, { keep: new Set([this.brakeMat, ...this.headMats]) });
 
     // glTF model: apply now if cached, else when it arrives (if this build is still current)
-    const token = (this._buildToken = {});
+    const token = (this._buildToken = {}); this.loading = false;
     const model = cfg.model;
     if (model?.url) {
       const ready = modelsReady.get(model.url);
       if (ready) this._applyModel(vehicle, ready, body);
-      else loadModel(model.url)
-        .then((src) => { if (this._buildToken === token) this._applyModel(vehicle, src, body); })
-        .catch((e) => console.warn(`Car model ${model.url} failed to load; keeping the procedural body.`, e));
+      else {
+        const hidden = this.group.children.filter((o) => o.visible);
+        for (const o of hidden) o.visible = false;
+        this.loading = true;
+        loadModel(model.url)
+          .then((src) => { if (this._buildToken === token) this._applyModel(vehicle, src, body); })
+          .catch((e) => console.warn(`Car model ${model.url} failed to load; using the procedural body.`, e))
+          .finally(() => { for (const o of hidden) o.visible = true; if (this._buildToken === token) this.loading = false; });
+      }
     }
   }
 

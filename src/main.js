@@ -4,7 +4,7 @@ import { Vehicle } from './physics/Vehicle.js';
 import { Vec3 } from './physics/math.js';
 import { LapTimer } from './game/LapTimer.js';
 import { TrackView } from './render/TrackView.js';
-import { CarView } from './render/CarView.js';
+import { CarView, awaitModels } from './render/CarView.js';
 import { carEnv } from './render/carEnv.js';
 import { Effects } from './render/Effects.js';
 import { Roost } from './render/Roost.js';
@@ -20,6 +20,7 @@ import { RacePanel, MAX_BOTS } from './ui/RacePanel.js';
 import { Race } from './game/Race.js';
 import { StartLights } from './game/RaceStart.js';
 import { BOT_SKILLS } from './game/BotDriver.js';
+import { PRESETS, savedVehicle, vehicleById } from './vehicles/presets.js';
 import { CircuitSelect, bestLapKey } from './ui/CircuitSelect.js';
 
 const PHYSICS_HZ = 600;          // fixed physics rate, as in the Vehicle Sim: stiff tyres and suspension stay stable
@@ -29,7 +30,10 @@ const MAX_STEPS_PER_FRAME = 60;
 class App {
   constructor() {
     // the opening screen: pick a vehicle and a circuit, then the world is built for it (Esc > Change circuit comes back here)
-    this.select = new CircuitSelect(document.getElementById('loading'), (map) => {
+    awaitModels(PRESETS);                                 // start fetching every car's model now, for the turntable, you and the bots
+    this.select = new CircuitSelect(document.getElementById('loading'), async (map) => {
+      const car = savedVehicle(), wait = awaitModels([car]);
+      if (wait) { document.getElementById('loadStatus').textContent = `Loading the ${car.short}…`; await wait; }
       document.getElementById('loadStatus').textContent = `Grading ${map.name}…`;
       setTimeout(() => this.init(map), 30);
     });
@@ -158,15 +162,24 @@ class App {
   }
 
   // ------------------------------------------------------------------ races
-  get raceSettings() { let s = {}; try { s = JSON.parse(localStorage.getItem('dirtBuggy.race') || '{}'); } catch { /* ignore */ } s = { bots: 10, skill: 2, laps: 5, ...s }; s.bots = Math.max(0, Math.min(MAX_BOTS, s.bots)); return s; }
+  get raceSettings() { let s = {}; try { s = JSON.parse(localStorage.getItem('dirtBuggy.race') || '{}'); } catch { /* ignore */ } s = { bots: 10, skill: 2, laps: 5, ...s }; s.bots = Math.max(0, Math.min(MAX_BOTS, s.bots));
+    s.cars = Array.from({ length: MAX_BOTS }, (_, i) => (PRESETS.some((p) => p.id === s.cars?.[i]) ? s.cars[i] : 'same'));   // each bot slot's vehicle
+    return s; }
   set raceSettings(s) { try { localStorage.setItem('dirtBuggy.race', JSON.stringify(s)); } catch { /* ignore */ } }
 
-  /** a race as set in the race panel (Esc; O starts one straight away): bots in your car with your setup, you at the back of the grid, the lights, then laps to the flag */
+  /** a race as set in the race panel (Esc; O starts one straight away): each bot in the car picked for its slot, you at the back of the grid, the lights, then laps to the flag */
   startRace() {
     this.endRace(true);
-    const { bots, skill, laps } = this.raceSettings;
+    const { bots, skill, laps, cars } = this.raceSettings;
+    const wait = awaitModels(cars.slice(0, bots).filter((id) => id !== 'same').map(vehicleById));
+    if (wait && !this._waited) {                          // a bot's car is still downloading: start once it is here (or has failed)
+      this.hud.toast('Loading the cars…', 3000);
+      if (!this._starting) this._starting = wait.then(() => { this._starting = null; this._waited = true; this.startRace(); this._waited = false; });
+      return;
+    }
     this.race = new Race(this.world, this.vehicle, {
-      bots, skill, laps,
+      bots, skill, laps, cars,
+      configFor: (id) => DevPanel.savedConfig(vehicleById(id)),         // with any tweaks you have saved for that car
       makeView: (vehicle, color) => { const view = new CarView(this.scene); view.tint = color; view.build(vehicle); return view; },
     });
     this.race.player.lap = this.lap;
