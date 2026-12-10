@@ -159,45 +159,6 @@ PRESETS.push(makeVehicle({
   assists: { abs: false, tcs: false, stability: false },
 }));
 
-// Road tyres with a gravel-friendly compound: between the rally car's and a street tyre
-const TIRE_SPORT = { ...TIRE_RALLY, peakFrictionX: 1.14, peakFrictionY: 1.08, peakSlipAngle: 7.5, surfaceGrip: { Gravel: 1.3, Dirt: 1.3, Grass: 1.5, Sand: 1.25, Snow: 1.2 } };
-
-PRESETS.push(makeVehicle({
-  id: 'hatch',
-  short: 'Pepper', name: 'Pepper ST', blurb: 'Front-drive hot hatch. Light and eager: it pulls itself out of corners, and the tail comes round when you lift.',
-  description: 'Three-door hot hatchback: 1,260 kg with driver, 1.5 turbo three-cylinder, about 200 hp, 6-speed, limited-slip front differential, sports suspension. No assists.',
-  figures: { drive: 'FWD', hp: 199, kg: 1260, sprint: 7.3, top: 215 },
-  color: 0xe8241a, accent: 0xe8e8e8, style: 'rally', raceNumber: '7',
-  model: { url: 'assets/models/hatch.glb', prefix: 'Hatch_', brakeMaterial: 'Hatch_Taillight', env: 0.6, headlight: 0.18, glowIn: 0.03, noShadow: 'Metal|Detail|Headlight|Taillight|Glass' },
-  view: { hood: [0.71, 0.82] },
-  body: {
-    mass: 1260, cgHeight: 0.50, weightDistFront: 0.61, groundClearance: 0.15,
-    dimensions: { width: 1.735, height: 1.47, length: 4.07 },
-    inertiaScale: { x: 0.85, y: 0.85, z: 0.85 }, bodyFriction: 0.45,
-  },
-  geometry: { wheelbase: 2.493, trackFront: 1.49, trackRear: 1.49 },
-  suspension: {
-    front: { springRate: 36000, bumpDamping: 3100, reboundDamping: 4900, fastBumpThreshold: 0.35, fastBumpFactor: 0.4, restLength: 0.32, travel: 0.19, bumpStopRate: 160000, antiRollBar: 9000, camber: -1.2, camberGain: 9, toe: 0, caster: 6, rollCenterHeight: 0.10 },
-    // a stiff rear bar: the tail stays light and mobile, the way these cars rotate on a lift
-    rear: { springRate: 30000, bumpDamping: 2700, reboundDamping: 4300, fastBumpThreshold: 0.35, fastBumpFactor: 0.4, restLength: 0.32, travel: 0.20, bumpStopRate: 160000, antiRollBar: 19000, camber: -1.4, camberGain: 6, toe: 0.15, rollCenterHeight: 0.14 },
-    antiDive: 0.2, antiSquat: 0.1,
-  },
-  wheels: { front: { radius: 0.311, width: 0.205, inertia: 0.85 }, rear: { radius: 0.311, width: 0.205, inertia: 0.8 } },
-  tires: { front: { ...TIRE_SPORT }, rear: { ...TIRE_SPORT, peakFrictionY: 1.0, peakSlipAngle: 8 } },
-  engine: {
-    // off-boost torque; full boost adds 75%: about 290 Nm from 1,600 to 4,000 rpm and 200 hp at 6,000
-    torqueCurve: [[1000, 105], [1600, 150], [2500, 166], [4000, 166], [5000, 152], [6000, 135], [6600, 115]],
-    idleRPM: 900, redlineRPM: 6400, limiterRPM: 6650, limiterCutTime: 0.05,
-    inertia: 0.1, engineBrakingTorque: 45, throttleResponse: 16, cylinders: 3, turbo: { maxBoost: 0.75, spoolRate: 6 },
-  },
-  transmission: { gearRatios: [3.73, 2.05, 1.37, 1.03, 0.83, 0.69], reverseRatio: -3.6, finalDrive: 4.06, shiftTime: 0.1, clutchMaxTorque: 520, efficiency: 0.9, autoShiftUpRPM: 6200, autoShiftDownRPM: 3400 },
-  drivetrain: { layout: 'FWD', frontDiff: { type: 'lsd', preload: 60, powerLock: 0.45, coastLock: 0.15 } },
-  brakes: { maxTorque: 3800, bias: 0.64, handbrakeTorque: 2400 },
-  steering: { maxAngle: 45, ackermann: 0.6, steerSpeed: 5.0, speedSensitivity: 0.7, countersteerAssist: 0.35 },
-  aero: { dragCoefficient: 0.36, frontalArea: 2.05, liftCoefFront: -0.03, liftCoefRear: -0.08, angularDrag: 0.32 },
-  assists: { abs: false, tcs: false, stability: false },
-}));
-
 export const vehicleById = (id) => PRESETS.find((p) => p.id === id) ?? PRESETS[0];
 const VEHICLE_KEY = 'dirtBuggy.vehicle';
 /** the vehicle picked on the opening screen (the Rascal until you pick another) */

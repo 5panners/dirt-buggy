@@ -1,5 +1,5 @@
 // Headless race: 10 bots plus a bot in your car, 3 laps of a circuit. Reports pace, resets, contact and step cost.
-//   node tools/race-test.mjs [skill 0-3] [circuit id: oval | gp | ardenne | corkscrew | pretzel | test] [vehicle id: rascal | delta | hatch] [mix: bots alternate between the cars]
+//   node tools/race-test.mjs [skill 0-3] [circuit id: oval | gp | ardenne | corkscrew | pretzel | test] [vehicle id: rascal | delta] [mix: bots alternate between the cars]
 //   FAIL=0.5 OIL=1 node tools/race-test.mjs ...   engine failure chance per bot, oil spill chance (reports where the failed cars stopped)
 import { World } from '../src/world/World.js';
 import { circuitById } from '../src/world/circuits.js';
