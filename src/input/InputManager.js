@@ -192,6 +192,17 @@ export class InputManager {
     const s = this.state;
     const btn = {};
     for (const a of ACTIONS) btn[a.id] = a.kind === 'button' ? has(KEYS[a.id] || []) : false;
+    // the phone controller: steering straight through, its on/off pedals ramped like keys
+    const ph = this.phone?.live && !this.suspended ? this.phone.state : null, pk = (this.ph ||= { throttle: 0, brake: 0 });
+    pk.throttle = ramp(pk.throttle, ph?.throttle || 0, 5, 10);
+    pk.brake = ramp(pk.brake, ph?.brake || 0, 6, 10);
+    const phoneVals = ph ? { steer: ph.steer, throttle: pk.throttle, brake: pk.brake, handbrake: ph.handbrake, clutch: 0 } : null;
+    if (ph) {
+      if (ph.camera) btn.camera = true;
+      if (ph.reset) btn.reset = true;
+      if (ph.menu) btn.menu = true;
+      if (Math.abs(ph.steer) > 0.15 || ph.throttle || ph.brake) this.lastDevice = 'phone';
+    }
     let padActivity = 0;
     if (pad && !this.suspended) {
       for (const id of ['steer', 'throttle', 'brake', 'handbrake', 'clutch']) {
@@ -208,6 +219,7 @@ export class InputManager {
     for (const id of ['steer', 'throttle', 'brake', 'handbrake', 'clutch']) {
       const a = this.kb[id], b = pad && !this.suspended ? ps[id] || 0 : 0;
       s[id] = Math.abs(a) >= Math.abs(b) ? a : b;
+      if (phoneVals && Math.abs(phoneVals[id]) > Math.abs(s[id])) s[id] = phoneVals[id];
     }
     for (const a of ACTIONS) {
       if (a.kind !== 'button') continue;

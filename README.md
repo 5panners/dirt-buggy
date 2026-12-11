@@ -65,6 +65,13 @@ it, **K** cycles bot skill (Rookie / Club / Pro / Alien), **L** race length. The
 no calibration for this track and learn the car's grip as they drive. `node tools/race-test.mjs [skill]` runs a
 headless race (`node tools/race-test.mjs 2 oval rascal mix` with alternating cars).
 Gamepads work too (same default mapping as the Vehicle Sim).
+**Phone controller**: **P** (or Esc > **Phone**) shows a QR code and a 4-digit code. Scan it with a phone to open
+`phone.html`. Hold the phone sideways in both hands like a steering wheel and turn it to steer, with GAS under the right
+thumb and BRAKE under the left, plus Handbrake, Camera, Reset and Menu. The phone page also shows the speed and gear.
+**Steering lock** sets how far you turn the phone for full lock (default 70°). Portrait orientation lock is best: the page
+turns its layout to suit. There's no game server: the game registers with the PeerJS cloud broker under the code and the
+phone connects to it directly over WebRTC (`src/input/PhoneLink.js`), so both need internet. iOS only gives motion
+sensors to https pages, so a game running on localhost sends the phone to the published page.
 
 ## Bot AI and engine failures
 

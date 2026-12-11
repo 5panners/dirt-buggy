@@ -1,0 +1,226 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="color-scheme" content="dark">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#111">
+  <title>Dirt Buggy · Phone controller</title>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;0,800;1,800&display=swap">
+  <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; height: 100%; overflow: hidden; background: #111; color: #fff; font-family: 'Barlow Condensed', system-ui, sans-serif;
+      -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; touch-action: none; overscroll-behavior: none; }
+    /* the controller is always laid out landscape; held sideways with Portrait Orientation Lock on it is turned to suit */
+    #pad { position: fixed; left: 50%; top: 50%; width: 100vw; height: 100vh; transform: translate(-50%, -50%); display: grid;
+      grid-template-columns: 1fr minmax(170px, 26%) 1fr; gap: 10px; padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left)); }
+    #pad.turn { width: 100vh; height: 100vw; }
+    #pad.turn.cw { transform: translate(-50%, -50%) rotate(90deg); }
+    #pad.turn.ccw { transform: translate(-50%, -50%) rotate(-90deg); }
+    .pedal { border-radius: 18px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; font: italic 800 44px 'Barlow Condensed', sans-serif; letter-spacing: 1px; transition: filter 60ms, transform 60ms; }
+    .pedal small { font: 600 16px 'Barlow Condensed', sans-serif; opacity: 0.6; font-style: normal; letter-spacing: 0; }
+    #brake { background: linear-gradient(#5a1416, #3a0c0e); border: 3px solid #c1272d; }
+    #gas { background: linear-gradient(#14501f, #0b3414); border: 3px solid #2fbf4a; }
+    .pedal.on { filter: brightness(1.8); transform: scale(0.97); }
+    #mid { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+    #dash { text-align: center; line-height: 1; }
+    #kmh { font: italic 800 52px 'Barlow Condensed', sans-serif; }
+    #dash span { font-size: 16px; opacity: 0.6; }
+    #gear { display: inline-block; margin-left: 6px; color: #ffc20e; font: italic 800 30px 'Barlow Condensed', sans-serif; }
+    #steerBar { position: relative; height: 14px; border-radius: 7px; background: rgba(255,255,255,0.1); overflow: hidden; }
+    #steerBar i { position: absolute; top: 0; bottom: 0; left: 50%; background: #ffc20e; }
+    #steerBar::after { content: ''; position: absolute; left: calc(50% - 1px); top: 0; bottom: 0; width: 2px; background: #fff; opacity: 0.5; }
+    .row { display: flex; gap: 8px; }
+    .btn { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 44px; border-radius: 10px; background: rgba(255,255,255,0.1); font: 700 19px 'Barlow Condensed', sans-serif; }
+    .btn.on { background: rgba(255,194,14,0.5); }
+    #hand { flex: 1; min-height: 56px; background: rgba(193,39,45,0.25); border: 2px solid rgba(193,39,45,0.7); font-size: 22px; }
+    #status { font-size: 15px; text-align: center; opacity: 0.75; min-height: 18px; }
+    #status.bad { color: #ff7a6b; opacity: 1; }
+    #status.good { color: #7be08a; }
+    /* start card */
+    #start { position: fixed; inset: 0; z-index: 5; display: flex; align-items: center; justify-content: center; background: #111; padding: 20px; touch-action: auto; }
+    #start .card { max-width: 440px; text-align: center; }
+    #start h1 { margin: 0; font: italic 800 46px 'Barlow Condensed', sans-serif; }
+    #start h1 span { color: #c1272d; }
+    #start p { font-size: 18px; opacity: 0.8; margin: 8px 0; }
+    #start input { font: 700 34px 'Barlow Condensed', sans-serif; width: 140px; text-align: center; padding: 4px; border-radius: 8px; border: 2px solid #555; background: #222; color: #fff; letter-spacing: 4px; -webkit-user-select: text; user-select: text; }
+    #go { display: block; width: 100%; margin: 14px 0 6px; padding: 14px; font: italic 800 30px 'Barlow Condensed', sans-serif; color: #fff; background: #c1272d; border: 0; border-radius: 10px; }
+    #start .tip { font-size: 15px; opacity: 0.6; }
+    #err { color: #ff7a6b; font-size: 16px; min-height: 20px; }
+  </style>
+</head>
+<body>
+  <div id="pad">
+    <div class="pedal" id="brake" data-k="brake">BRAKE<small>hold</small></div>
+    <div id="mid">
+      <div id="dash"><b id="kmh">–</b><b id="gear"></b><br><span>km/h</span></div>
+      <div id="steerBar"><i id="steerFill"></i></div>
+      <div class="row"><div class="btn" data-k="cam">Camera</div><div class="btn" data-k="rst">Reset</div></div>
+      <div class="row"><div class="btn" data-k="menu">Menu</div><div class="btn" id="lockBtn" data-k="lock">Lock 70°</div></div>
+      <div class="row" style="flex:1"><div class="btn" id="hand" data-k="hand">HANDBRAKE</div></div>
+      <div id="status">Not connected</div>
+    </div>
+    <div class="pedal" id="gas" data-k="gas">GAS<small>hold</small></div>
+  </div>
+
+  <div id="start">
+    <div class="card">
+      <h1>DIRT <span>BUGGY</span></h1>
+      <p>Phone controller. Hold the phone sideways in both hands like a steering wheel and turn it to steer. Gas under your right thumb, brake under your left.</p>
+      <p>Code on the game screen<br><input id="code" inputmode="numeric" pattern="[0-9]*" maxlength="6" autocomplete="off" placeholder="1234"></p>
+      <button id="go">Tap to start</button>
+      <div id="err"></div>
+      <p class="tip">Tip: turn on Portrait Orientation Lock (Control Center) so the screen doesn't flip as you steer.</p>
+      <p class="tip" id="build"></p>
+    </div>
+  </div>
+
+  <script type="module">
+    import { BUILD } from './src/version.js';
+
+    const $ = (id) => document.getElementById(id);
+    const peerIdFor = (code) => `dirt-buggy-2026-${String(code).replace(/\D/g, '').slice(0, 6)}`;
+    const PEER_OPTIONS = { debug: 1, config: { iceServers: [{ urls: 'stun:stun.l.google.com:19302' }, { urls: 'stun:stun1.l.google.com:19302' }, { urls: 'stun:stun.cloudflare.com:3478' }] } };
+    const IOS = /iPhone|iPad|iPod/.test(navigator.userAgent) || (!/Android/.test(navigator.userAgent) && navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    $('build').textContent = `build ${BUILD}`;
+    $('code').value = location.hash.replace(/\D/g, '') || localStorage.getItem('db-phone-code') || '';
+
+    let code = '', peer = null, conn = null, retry = 0, openTimer = 0, lastPing = 0, running = false;
+    const setStatus = (t, cls = '') => { $('status').textContent = t; $('status').className = cls; };
+
+    /* ------------------------------------------------------------ steering
+       The phone's "up" in its own frame (x to the right of the portrait screen, y to its top) comes from gravity.
+       iOS reports gravity itself and Android the reaction to it, so iOS is negated; where the browser rotates the
+       screen to landscape that guess is checked against which way it turned. Held sideways, up lies along ±x;
+       turning the phone clockwise (as you look at it) swings up anticlockwise in the phone's frame: steer right. */
+    let flip = IOS ? -1 : 1, side = 1, steer = 0, lockDeg = 70, haveG = false;
+    function onMotion(e) {
+      const g = e.accelerationIncludingGravity; if (!g || g.x == null) return;
+      haveG = true;
+      let ux = flip * g.x, uy = flip * g.y;
+      const ang = screen.orientation?.angle ?? window.orientation ?? 0;
+      if ((ang === 90 || ang === -90 || ang === 270) && Math.abs(uy) < 0.45 * Math.abs(ux)) {
+        const want = ang === 90 ? 1 : -1;                        // 90: turned anticlockwise, so up is +x
+        if (Math.sign(ux) !== want) { flip = -flip; ux = -ux; uy = -uy; }
+      }
+      if (Math.hypot(ux, uy) < 3) return;                        // lying flat: keep the last steer
+      if (Math.abs(uy) < 0.45 * Math.abs(ux)) side = Math.sign(ux);   // which way round it is held
+      let a = Math.atan2(uy, ux) - (side > 0 ? 0 : Math.PI);
+      a = Math.atan2(Math.sin(a), Math.cos(a));
+      const deg = a * 180 / Math.PI, dz = 2;
+      const target = Math.max(-1, Math.min(1, Math.sign(deg) * Math.max(0, Math.abs(deg) - dz) / (lockDeg - dz)));
+      steer += (target - steer) * 0.6;
+      layout();
+      send();
+    }
+
+    // portrait screen (rotation lock on): turn the landscape controller to match the way the phone is held
+    function layout() {
+      const portrait = innerHeight > innerWidth, pad = $('pad');
+      pad.classList.toggle('turn', portrait);
+      pad.classList.toggle('cw', portrait && side > 0);
+      pad.classList.toggle('ccw', portrait && side < 0);
+    }
+    addEventListener('resize', layout);
+
+    /* ------------------------------------------------------------ touch: every finger is checked against what is under it */
+    const held = new Set();
+    function touches(e) {
+      e.preventDefault();
+      held.clear();
+      for (const t of e.touches) { const el = document.elementFromPoint(t.clientX, t.clientY)?.closest('[data-k]'); if (el) held.add(el.dataset.k); }
+      document.querySelectorAll('[data-k]').forEach((el) => el.classList.toggle('on', held.has(el.dataset.k)));
+      if (held.has('lock') && !touches.lock) { lockDeg = lockDeg >= 90 ? 45 : lockDeg + 15; showLock(); send({ t: 'lockSet', deg: lockDeg }); }
+      touches.lock = held.has('lock');
+      send();
+    }
+    for (const ev of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) $('pad').addEventListener(ev, touches, { passive: false });
+    // mouse, for trying it on a computer
+    $('pad').addEventListener('mousedown', (e) => { const el = e.target.closest('[data-k]'); if (el) { held.add(el.dataset.k); el.classList.add('on'); send(); } });
+    addEventListener('mouseup', () => { held.clear(); document.querySelectorAll('.on').forEach((el) => el.classList.remove('on')); send(); });
+    const showLock = () => { $('lockBtn').textContent = `Lock ${lockDeg}°`; };
+
+    /* ------------------------------------------------------------ link */
+    let lastSent = 0;
+    function send(m) {
+      if (!conn?.open) return;
+      try {
+        if (m) { conn.send(m); return; }
+        const now = performance.now(); if (now - lastSent < 12) return; lastSent = now;
+        conn.send({ t: 'c', s: +steer.toFixed(3), g: held.has('gas') ? 1 : 0, b: held.has('brake') ? 1 : 0, h: held.has('hand') ? 1 : 0, cam: held.has('cam') ? 1 : 0, rst: held.has('rst') ? 1 : 0, menu: held.has('menu') ? 1 : 0 });
+      } catch { /* closing */ }
+    }
+    $('steerFill').style.width = '0';
+    setInterval(() => {                                          // steering bar, and pedals still sent while the phone is still
+      const f = $('steerFill'), w = Math.abs(steer) * 50;
+      f.style.width = `${w}%`; f.style.left = steer < 0 ? `${50 - w}%` : '50%';
+      send();
+      if (running && conn?.open && performance.now() - lastPing > 5000) { setStatus('Lost the game. Reconnecting…', 'bad'); connect(); }
+    }, 50);
+
+    function peerError(err) {
+      const t = err?.type;
+      if (t === 'peer-unavailable') return `No game is open with code ${code}. Check the code (Esc > Phone in the game).`;
+      if (t === 'network' || t === 'server-error' || t === 'socket-error' || t === 'socket-closed' || t === 'disconnected') return 'Could not reach the connection service. Check the internet connection.';
+      return `Connection problem${t ? ` (${t})` : ''}.`;
+    }
+    function connect() {
+      clearTimeout(retry); clearTimeout(openTimer);
+      const old = peer; peer = null; conn = null;
+      try { old?.destroy(); } catch { /* gone */ }
+      setStatus('Reaching the connection service…');
+      const p = (peer = new Peer(PEER_OPTIONS));
+      const again = (msg, ms = 2500) => { if (peer !== p) return; clearTimeout(openTimer); clearTimeout(retry); setStatus(`${msg} Retrying…`, 'bad'); retry = setTimeout(connect, ms); };
+      openTimer = setTimeout(() => again('The connection service did not answer.'), 10000);
+      p.on('error', (err) => again(peerError(err), err.type === 'peer-unavailable' ? 3000 : 2500));
+      p.on('open', () => {
+        if (peer !== p) return;
+        clearTimeout(openTimer);
+        setStatus(`Looking for game ${code}…`);
+        const c = (conn = p.connect(peerIdFor(code), { reliable: false, serialization: 'json' }));
+        openTimer = setTimeout(() => again(`Game ${code} found, but the link did not open.`), 12000);
+        c.on('open', () => {
+          if (conn !== c) return;
+          clearTimeout(openTimer); lastPing = performance.now();
+          setStatus(`Connected · game ${code}`, 'good');
+          c.send({ t: 'hello', ua: navigator.userAgent, build: BUILD });
+        });
+        c.on('data', (m) => {
+          if (!m || typeof m !== 'object') return;
+          lastPing = performance.now();
+          if (m.t === 'hud') { $('kmh').textContent = m.kmh; $('gear').textContent = m.gear ?? ''; }
+          else if (m.t === 'lock' && m.deg >= 20 && m.deg <= 180) { lockDeg = m.deg; showLock(); }
+        });
+        c.on('close', () => { if (conn === c) again('The game closed the link.', 1500); });
+        c.on('error', () => {});
+      });
+    }
+
+    let wakeLock = null;
+    const keepAwake = async () => { try { wakeLock = await navigator.wakeLock?.request('screen'); } catch { /* unsupported */ } };
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible' || !running) return;
+      keepAwake();
+      if (!conn?.open || performance.now() - lastPing > 3000) connect();
+    });
+
+    $('go').addEventListener('click', async () => {
+      code = $('code').value.replace(/\D/g, '');
+      if (code.length < 4) { $('err').textContent = 'Type the 4-digit code from the game (Esc > Phone).'; return; }
+      localStorage.setItem('db-phone-code', code);
+      try {   // iOS 13+: motion needs permission, asked from a tap
+        if (typeof DeviceMotionEvent !== 'undefined' && DeviceMotionEvent.requestPermission) {
+          if (await DeviceMotionEvent.requestPermission() !== 'granted') throw new Error('Motion access was not allowed. Close this tab, open the page again and tap Allow.');
+        }
+      } catch (err) { $('err').textContent = err.message || 'Motion access failed.'; return; }
+      if (!window.isSecureContext) { $('err').textContent = 'This page must be opened over https:// for the motion sensors.'; return; }
+      addEventListener('devicemotion', onMotion);
+      setTimeout(() => { if (!haveG) setStatus('No motion sensor readings: steering is off.', 'bad'); }, 1500);
+      $('start').hidden = true; $('start').style.display = 'none';
+      running = true; keepAwake(); layout(); connect();
+    });
+  </script>
+</body>
+</html>

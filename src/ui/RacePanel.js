@@ -5,7 +5,7 @@ import { RES_SCALES } from '../render/Graphics.js';
 
 export const MAX_BOTS = 10;
 const LAP_CHOICES = [1, 2, 3, 5, 8, 10, 15, 20];
-const TABS = [['race', 'Race'], ['bots', 'Bot AI'], ['graphics', 'Graphics'], ['engine', 'Engine']];
+const TABS = [['race', 'Race'], ['bots', 'Bot AI'], ['graphics', 'Graphics'], ['engine', 'Engine'], ['phone', 'Phone']];
 const FAIL_CHOICES = [0, 0.02, 0.05, 0.1, 0.2, 0.35, 0.5, 1];
 const OIL_CHOICES = [0, 0.25, 0.5, 0.75, 1];
 const FIRE_CHOICES = [0, 0.1, 0.25, 0.5, 0.75, 1];
@@ -105,6 +105,11 @@ export class RacePanel {
         { label: 'Resolution', get: () => { const r = gfx().s.resScale; return r === 'auto' ? `Auto (${Math.round((app.pr / app.maxPR) * 100)}%)` : `${Math.round(r * 100)}%`; }, step: (d) => { const i = RES_SCALES.indexOf(gfx().s.resScale); gfx().set('resScale', RES_SCALES[clamp(i + d, 0, RES_SCALES.length - 1)]); } },
         { id: 'reset', button: true, label: () => 'Reset graphics', act: () => { gfx().reset(); this.render(); } },
       ],
+      phone: [
+        { info: true, label: 'Status', get: () => `${app.phone.status}${app.phone.connected && app.phone.device ? ` (${app.phone.device})` : ''}` },
+        { label: 'Steering lock', get: () => `${app.phone.lockDeg}° turn`, step: (d) => { app.phone.setLock(clamp(app.phone.lockDeg + d * 5, 20, 120)); }, bar: () => (app.phone.lockDeg - 20) / 100 },
+        { id: 'newcode', button: true, label: () => 'New code', act: () => { app.phone.newCode(); this.render(); } },
+      ],
       engine: [
         { id: 'unmute', button: true, label: () => 'Sound is muted: click to unmute', hidden: () => !app.audio.muted, act: () => { app.audio.toggleMute(); hear(); this.render(); } },
         { label: 'Listen', get: () => LISTEN[this.listen], step: (d) => { this.listen = (this.listen + d + LISTEN.length) % LISTEN.length; this.listenT = 0; } },
@@ -150,13 +155,14 @@ export class RacePanel {
   open() { this.isOpen = true; this.sel = 1; this.root.classList.add('open'); this.render(); }
   close() { this.isOpen = false; this.root.classList.remove('open'); }
   toggle() { this.isOpen ? this.close() : this.open(); }
+  openTab(tab) { this.tab = tab; if (!this.isOpen) this.open(); else this.render(); }
 
   // sel 0 is the tab strip; the rows follow
   switchTab(d) { const i = TABS.findIndex(([id]) => id === this.tab); this.tab = TABS[(i + d + TABS.length) % TABS.length][0]; this.sel = Math.min(this.sel, this.visibleRows.length); this.render(); }
   move(d) { const n = this.visibleRows.length + 1; this.sel = (this.sel + d + n) % n; this.render(); }
   change(d) {
     if (this.sel === 0) { this.switchTab(d); return; }
-    const r = this.visibleRows[this.sel - 1]; if (r.button) return;
+    const r = this.visibleRows[this.sel - 1]; if (r.button || r.info) return;
     r.step(d); this.render();
   }
   activate() { if (this.sel === 0) { this.switchTab(1); return; } const r = this.visibleRows[this.sel - 1]; if (r.button) r.act(); else this.change(1); }
@@ -188,14 +194,17 @@ export class RacePanel {
     const race = app.race;
     const hint = this.tab === 'race'
       ? (race ? `Racing now: ${race.bots.length} bot${race.bots.length === 1 ? '' : 's'}, ${race.laps} laps. Changes apply when you start or restart.` : `Set up a race on ${app.world.map.name}. You drive the ${app.vehicle.config.short} and start at the back; pick a car for each bot below.`)
+      : this.tab === 'phone' ? 'Use a phone as the controller: hold it sideways like a steering wheel and turn it to steer, gas under your right thumb, brake under your left. Scan the code with the phone camera (it needs internet).'
       : this.tab === 'engine' ? 'Your engine plays as you change things (Listen picks the revs, or Off). Changes are kept in this browser.'
       : this.tab === 'bots' ? (this.visibleRows[this.sel - 1]?.help ?? 'How each difficulty level drives (changes apply at once, even mid-race), and how often engines blow. Kept in this browser.')
       : 'Changes show straight away and are kept in this browser. Resolution Auto lowers it when the frame rate drops.';
     this.root.innerHTML = `<div class="rp ${this.tab === 'engine' || this.tab === 'bots' ? 'compact' : this.tab === 'race' ? 'racing' : ''}">
       <div class="rp-tabs ${this.sel === 0 ? 'sel' : ''}" data-i="0">${TABS.map(([id, name]) => `<button class="tab ${id === this.tab ? 'on' : ''}" data-tab="${id}">${name}</button>`).join('')}</div>
       <p class="hint">${hint}</p>
+      ${this.tab === 'phone' ? `<div class="rp-phone"><div class="qr" id="rpQr"></div><div><span>Code</span><b>${app.phone.code}</b><a href="${app.phone.url}" target="_blank" rel="noopener">${app.phone.url.replace(/^https:\/\//, '')}</a></div></div>` : ''}
       ${rows.map((r, k) => {
         const i = k + 1, slots = rows.filter((q) => q.slot).length;
+        if (r.info) return `<div class="rp-row info" data-i="${i}"><span class="l">${r.label}</span><b class="wide">${r.get()}</b></div>`;
         if (r.button) return `<button class="rp-btn ${i === this.sel ? 'sel' : ''} ${r.id}" data-i="${i}">${r.label()}</button>`;
         const bar = r.bar ? `<div class="rp-bar ${r.sky ? 'sky' : ''}"><div style="width:${(clamp(r.bar(), 0, 1) * 100).toFixed(1)}%"></div></div>` : '';
         // the bot slots sit in two columns, read down the first and then the second
@@ -204,6 +213,13 @@ export class RacePanel {
       }).join('')}
       <p class="keys">↑↓ choose · ←→ change · Q / E or LB / RB: tabs · Enter / A select · Esc / B close</p>
     </div>`;
+    if (this.tab === 'phone') {
+      app.phone.start();
+      app.phone.onChange = () => { if (this.isOpen && this.tab === 'phone') this.render(); };
+      const box = this.root.querySelector('#rpQr'), url = app.phone.url;
+      if (this._qr?.url === url) box.replaceChildren(this._qr.canvas);
+      else app.phone.qr().then((canvas) => { this._qr = { url, canvas }; if (box.isConnected) box.replaceChildren(canvas); }).catch(() => { box.textContent = 'QR code did not load'; });
+    }
     this.root.querySelector('.rp-row.sel, .rp-slot.sel, .rp-btn.sel')?.scrollIntoView({ block: 'nearest' });
     this.root.querySelectorAll('[data-tab]').forEach((el) => { el.onclick = (e) => { e.stopPropagation(); this.tab = el.dataset.tab; this.sel = 0; this.render(); }; });
     this.root.querySelectorAll('[data-i]').forEach((el) => {

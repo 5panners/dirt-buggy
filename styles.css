@@ -221,3 +221,12 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #1a120c; col
 .rp.compact .arr { height: 24px; }
 .rp.compact .rp-btn { font-size: 20px; padding: 7px; }
 .rp-head { margin: 10px 0 2px; font: italic 800 16px 'Barlow Condensed', system-ui, sans-serif; letter-spacing: 0.06em; text-transform: uppercase; color: #ffc20e; opacity: 0.85; }
+/* Esc > Phone: the QR code for the phone controller */
+.rp-phone { display: flex; gap: 16px; align-items: center; margin: 0 0 8px; }
+.rp-phone .qr { width: 168px; height: 168px; flex: none; background: #fff; border-radius: 6px; overflow: hidden; display: flex; align-items: center; justify-content: center; color: #000; font-size: 14px; }
+.rp-phone .qr canvas { width: 100%; height: 100%; image-rendering: pixelated; }
+.rp-phone span { display: block; font-size: 16px; opacity: 0.6; }
+.rp-phone b { display: block; font: italic 800 56px 'Barlow Condensed', system-ui, sans-serif; color: #ffc20e; letter-spacing: 4px; line-height: 1; }
+.rp-phone a { display: block; margin-top: 6px; font-size: 14px; color: rgba(255, 255, 255, 0.6); word-break: break-all; }
+.rp-row.info { grid-template-columns: auto 1fr; cursor: default; }
+.rp-row.info b.wide { text-align: right; align-items: flex-end; font-size: 18px; }

@@ -40,7 +40,7 @@ export class Hud {
         <p><b>G</b> auto / manual gearbox · <b>E / Q</b> shift up / down · <b>U</b> mph / km/h · <b>M</b> sound · <b>H</b> this help</p>
         <p><b>Esc</b> race panel: bots (up to 10), difficulty, laps; <b>Graphics</b> tab: time of day, sun / moon brightness, shadows, resolution; <b>Engine</b> tab: tune the engine sound, with Listen · <b>O</b> start / end a race · <b>K</b> bot skill · <b>L</b> laps</p>
         <p><b>Tab</b> developer tab: live physics sliders, telemetry, export / import</p>
-        <p class="dim">A gamepad works too. Flick it in, catch the slide on the throttle.</p>
+        <p class="dim">A gamepad works too, or a phone held like a steering wheel (<b>P</b> to pair it). Flick it in, catch the slide on the throttle.</p>
       </div>`;
     this.el = Object.fromEntries([...root.querySelectorAll('[id]')].map((e) => [e.id, e]));
     this.mph = false; this.toastT = 0;

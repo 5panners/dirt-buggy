@@ -13,6 +13,7 @@ import { Exhaust } from './render/Exhaust.js';
 import { Failures } from './render/Failures.js';
 import { CameraRig } from './render/CameraRig.js';
 import { InputManager } from './input/InputManager.js';
+import { PhoneLink } from './input/PhoneLink.js';
 import { VehicleAudio } from './audio/VehicleAudio.js';
 import { Hud } from './ui/Hud.js';
 import { DevPanel } from './ui/DevPanel.js';
@@ -93,6 +94,8 @@ class App {
     this.vehicle.steerSensitivity = g.steerSensitivity;
     this.audio = new VehicleAudio();
     this.hud = new Hud(document.getElementById('hud'), map);
+    this.phone = this.input.phone = new PhoneLink();        // a phone as the controller (Esc > Phone, or P)
+    this.phone.onConnect = (on, device) => this.hud.toast(on ? `${device || 'Phone'} connected: turn it to steer` : 'Phone controller disconnected', 2500);
     this.dev = new DevPanel(document.getElementById('dev'), this);
     this.gfx = new Graphics(this);                       // time of day, sun and moon, shadows, resolution (Esc > Graphics)
     this.racePanel = new RacePanel(document.getElementById('racePanel'), this);
@@ -240,6 +243,7 @@ class App {
       else if (e.code === 'KeyU') this.hud.toast(`Speed in ${this.hud.toggleUnits()}`, 900);
       else if (e.code === 'KeyM') this.hud.toast(this.audio.toggleMute() ? 'Sound off' : 'Sound on');
       else if (e.code === 'KeyH') this.hud.toggleHelp();
+      else if (e.code === 'KeyP') this.racePanel.openTab('phone');
       else if (e.code === 'KeyG') { const a = this.vehicle.assists; a.autoGearbox = !a.autoGearbox; this.hud.toast(a.autoGearbox ? 'Automatic gearbox' : 'Manual gearbox'); }
     });
   }
@@ -320,6 +324,7 @@ class App {
     this.gfx.update(paused ? 0 : dt, cam);
     this.trackView.sky.position.copy(this.camera.position);
     this.hud.update(dt, v, this.lap);
+    if (this.phone.connected) { const g = v.drivetrain.gearbox.gear; this.phone.tell(v.speed * 3.6, g < 0 ? 'R' : g === 0 ? 'N' : String(g)); }
     this.dev.update(dt);
     if (!paused) {
       this.audio.update(cam, cam !== v);
