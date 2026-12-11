@@ -68,13 +68,13 @@ export class PhoneLink {
     return c;
   }
 
-  newCode() { this.code = newCode(); this.drop(); try { this.peer?.destroy(); } catch { /* gone */ } this.peer = null; this._host(); }
+  newCode() { clearTimeout(this._retryTimer); this._retryTimer = 0; this.code = newCode(); this.drop(); try { this.peer?.destroy(); } catch { /* gone */ } this.peer = null; this._host(); }
 
   _host() {
     localStorage.setItem(CODE_KEY, this.code);
     this._set('Connecting to the broker…');
     const p = (this.peer = new window.Peer(peerIdFor(this.code), PEER_OPTIONS));
-    p.on('open', () => { if (this.peer !== p) return; this.idRetries = 0; if (!this.connected) this._set('Waiting for the phone'); });
+    p.on('open', () => { if (this.peer !== p) return; this.idRetries = 0; this.fails = 0; if (!this.connected) this._set('Waiting for the phone'); });
     p.on('error', (err) => {
       if (this.peer !== p) return;
       if (err.type === 'unavailable-id') {
@@ -85,10 +85,11 @@ export class PhoneLink {
       }
       if (err.type === 'peer-unavailable') return;
       const net = ['network', 'server-error', 'socket-error', 'socket-closed', 'disconnected'].includes(err.type);
-      this._set(net ? 'Could not reach the connection service (offline?), retrying…' : `Connection problem (${err.type})`);
-      if (net) setTimeout(() => { if (this.peer === p) { try { p.destroy(); } catch { /* gone */ } this.peer = null; this._host(); } }, 4000);
+      if (!net) { this._set(`Connection problem (${err.type})`); return; }
+      this._retry(p);
     });
-    p.on('disconnected', () => { if (this.peer === p && !p.destroyed) try { p.reconnect(); } catch { /* retried by the watchdog */ } });
+    // the broker link dropped after working (the phone link itself carries on): register again, gently
+    p.on('disconnected', () => { if (this.peer === p && !p.destroyed) this._retry(p); });
     p.on('connection', (c) => {
       c.on('open', () => {
         if (this.conn && this.conn !== c) try { this.conn.close(); } catch { /* gone */ }
@@ -113,6 +114,22 @@ export class PhoneLink {
     });
   }
 
+  /**
+   * Try the broker again after a wait that doubles each time (4 s up to 2 min). The free PeerJS broker locks out a
+   * network that reconnects too often (HTTP 429 for up to an hour), so it must never be hammered.
+   */
+  _retry(p) {
+    if (this.peer !== p || this._retryTimer) return;
+    const wait = Math.min(120, 4 * 2 ** (this.fails = (this.fails || 0) + 1) / 2);
+    this._set(this.fails >= 3 ? `Can't reach the connection service: it may be limiting this network for a while. Trying again in ${Math.round(wait)} s…` : `Could not reach the connection service, trying again in ${Math.round(wait)} s…`);
+    this._retryTimer = setTimeout(() => {
+      this._retryTimer = 0;
+      if (this.peer !== p) return;
+      try { p.destroy(); } catch { /* gone */ }
+      this.peer = null; this._host();
+    }, wait * 1000);
+  }
+
   drop(status) {
     const was = this.connected;
     try { this.conn?.close(); } catch { /* gone */ }
@@ -135,8 +152,7 @@ export class PhoneLink {
       if (performance.now() - this.lastData > 5000) this.drop('Phone stopped sending (locked or closed?)');
       else this.send({ t: 'ping' });
     }
-    if (!this.peer || this.idRetries) return;
-    if (this.peer.destroyed) { this.peer = null; this._host(); }
-    else if (this.peer.disconnected) try { this.peer.reconnect(); } catch { this.peer = null; this._host(); }
+    if (!this.peer || this.idRetries || this._retryTimer) return;
+    if (this.peer.destroyed || this.peer.disconnected) this._retry(this.peer);
   }
 }

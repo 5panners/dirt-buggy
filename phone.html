@@ -87,7 +87,7 @@
     $('build').textContent = `build ${BUILD}`;
     $('code').value = location.hash.replace(/\D/g, '') || localStorage.getItem('db-phone-code') || '';
 
-    let code = '', peer = null, conn = null, retry = 0, openTimer = 0, lastPing = 0, running = false;
+    let code = '', peer = null, conn = null, retry = 0, openTimer = 0, lastPing = 0, running = false, fails = 0;
     const setStatus = (t, cls = '') => { $('status').textContent = t; $('status').className = cls; };
 
     /* ------------------------------------------------------------ steering
@@ -172,9 +172,15 @@
       try { old?.destroy(); } catch { /* gone */ }
       setStatus('Reaching the connection service…');
       const p = (peer = new Peer(PEER_OPTIONS));
-      const again = (msg, ms = 2500) => { if (peer !== p) return; clearTimeout(openTimer); clearTimeout(retry); setStatus(`${msg} Retrying…`, 'bad'); retry = setTimeout(connect, ms); };
+      // waits double each time (3 s up to 2 min): the free broker locks out a network that reconnects too often
+      const again = (msg) => {
+        if (peer !== p) return; clearTimeout(openTimer); clearTimeout(retry);
+        const wait = Math.min(120, 3 * 2 ** fails++);
+        setStatus(`${msg}${fails >= 3 ? ' The service may be limiting this network for a while.' : ''} Trying again in ${wait} s…`, 'bad');
+        retry = setTimeout(connect, wait * 1000);
+      };
       openTimer = setTimeout(() => again('The connection service did not answer.'), 10000);
-      p.on('error', (err) => again(peerError(err), err.type === 'peer-unavailable' ? 3000 : 2500));
+      p.on('error', (err) => again(peerError(err)));
       p.on('open', () => {
         if (peer !== p) return;
         clearTimeout(openTimer);
@@ -183,7 +189,7 @@
         openTimer = setTimeout(() => again(`Game ${code} found, but the link did not open.`), 12000);
         c.on('open', () => {
           if (conn !== c) return;
-          clearTimeout(openTimer); lastPing = performance.now();
+          clearTimeout(openTimer); lastPing = performance.now(); fails = 0;
           setStatus(`Connected · game ${code}`, 'good');
           c.send({ t: 'hello', ua: navigator.userAgent, build: BUILD });
         });
@@ -193,7 +199,7 @@
           if (m.t === 'hud') { $('kmh').textContent = m.kmh; $('gear').textContent = m.gear ?? ''; }
           else if (m.t === 'lock' && m.deg >= 20 && m.deg <= 180) { lockDeg = m.deg; showLock(); }
         });
-        c.on('close', () => { if (conn === c) again('The game closed the link.', 1500); });
+        c.on('close', () => { if (conn === c) again('The game closed the link.'); });
         c.on('error', () => {});
       });
     }
