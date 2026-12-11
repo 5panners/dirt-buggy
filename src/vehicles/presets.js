@@ -159,7 +159,49 @@ PRESETS.push(makeVehicle({
   assists: { abs: false, tcs: false, stability: false },
 }));
 
-export const vehicleById = (id) => PRESETS.find((p) => p.id === id) ?? PRESETS[0];
+// Big desert knobblies: a tall, soft carcass with deep lugs; the most grip in the loose stuff, a little vague on tarmac
+const TIRE_DESERT = { ...TIRE_KNOBBLY, peakFrictionX: 1.15, peakFrictionY: 1.06, peakSlipRatio: 0.13, peakSlipAngle: 9, relaxationLengthX: 0.28, relaxationLengthY: 0.40, rollingResistance: 0.02, looseDrag: 0.35, surfaceGrip: { Gravel: 1.4, Dirt: 1.45, Grass: 1.7, Sand: 1.55, Snow: 1.2 } };
+
+PRESETS.push(makeVehicle({
+  id: 'strix', short: 'Strix', name: 'Strix X4 Turbo', blurb: 'Turbo four-wheel-drive side-by-side on long-travel suspension. Floats over bumps and jumps, and claws out of loose corners.',
+  description: 'Four-wheel-drive sport side-by-side: 820 kg with driver, 1.0 turbo triple, about 240 hp, 5-speed, limited-slip differentials, 50 cm of wheel travel and 35-inch tyres. No assists.',
+  figures: { drive: '4WD', hp: 239, kg: 820, sprint: 4.5, top: 167 },
+  color: 0xff6a00, accent: 0x18181a, style: 'buggy', raceNumber: '7',
+  model: { url: 'assets/models/strix.glb', prefix: 'Strix_', brakeMaterial: 'Strix_Taillight', env: 0.6, headlight: 0.22, noShadow: 'Metal|Headlight|Taillight' },
+  view: { hood: [0.72, 0.7] },
+  body: {
+    mass: 820, cgHeight: 0.62, weightDistFront: 0.42, groundClearance: 0.30,
+    dimensions: { width: 1.92, height: 1.68, length: 3.8 },
+    inertiaScale: { x: 0.8, y: 0.8, z: 0.85 }, bodyFriction: 0.45,
+  },
+  geometry: { wheelbase: 2.44, trackFront: 1.62, trackRear: 1.62 },
+  suspension: {
+    front: { springRate: 20000, bumpDamping: 2100, reboundDamping: 3400, fastBumpThreshold: 0.35, fastBumpFactor: 0.35, restLength: 0.48, travel: 0.32, bumpStopRate: 120000, antiRollBar: 9000, camber: -1, camberGain: 8, toe: 0, caster: 8, rollCenterHeight: 0.22 },
+    rear: { springRate: 27000, bumpDamping: 2700, reboundDamping: 4300, fastBumpThreshold: 0.35, fastBumpFactor: 0.35, restLength: 0.50, travel: 0.34, bumpStopRate: 150000, antiRollBar: 6000, camber: -0.5, camberGain: 6, toe: 0.1, rollCenterHeight: 0.26 },
+    antiDive: 0.15, antiSquat: 0.2,
+  },
+  wheels: { front: { radius: 0.44, width: 0.30, inertia: 1.6 }, rear: { radius: 0.44, width: 0.30, inertia: 1.6 } },
+  tires: { front: { ...TIRE_DESERT, nominalLoad: 1700 }, rear: { ...TIRE_DESERT, nominalLoad: 2300, peakFrictionY: 1.02, peakSlipAngle: 9.5 } },
+  engine: {
+    // off-boost torque; full boost adds 60%: about 260 Nm at 5,500 rpm and 240 hp at 7,000
+    torqueCurve: [[1300, 95], [2500, 125], [4000, 150], [5500, 160], [7000, 152], [7800, 128], [8200, 105]],
+    idleRPM: 1300, redlineRPM: 7800, limiterRPM: 8000, limiterCutTime: 0.05,
+    inertia: 0.09, engineBrakingTorque: 40, throttleResponse: 16, cylinders: 3, turbo: { maxBoost: 0.6, spoolRate: 6 },
+  },
+  transmission: { gearRatios: [3.0, 2.1, 1.6, 1.28, 1.05], reverseRatio: -3.0, finalDrive: 7.4, shiftTime: 0.1, clutchMaxTorque: 520, efficiency: 0.88, autoShiftUpRPM: 7500, autoShiftDownRPM: 4300 },
+  drivetrain: {
+    layout: 'AWD', centerSplitFront: 0.38,
+    frontDiff: { type: 'lsd', preload: 30, powerLock: 0.2, coastLock: 0.1 },
+    rearDiff: { type: 'lsd', preload: 70, powerLock: 0.55, coastLock: 0.25 },
+    centerDiff: { type: 'lsd', preload: 60, powerLock: 0.4, coastLock: 0.2 },
+  },
+  brakes: { maxTorque: 3400, bias: 0.58, handbrakeTorque: 2000 },
+  steering: { maxAngle: 45, ackermann: 0.7, steerSpeed: 5.0, speedSensitivity: 0.65, countersteerAssist: 0.4 },
+  aero: { dragCoefficient: 0.8, frontalArea: 2.4, liftCoefFront: 0, liftCoefRear: 0, angularDrag: 0.34 },
+  assists: { abs: false, tcs: false, stability: false },
+}));
+
+export const vehicleById =(id) => PRESETS.find((p) => p.id === id) ?? PRESETS[0];
 const VEHICLE_KEY = 'dirtBuggy.vehicle';
 /** the vehicle picked on the opening screen (the Rascal until you pick another) */
 export function savedVehicle() { try { return vehicleById(localStorage.getItem(VEHICLE_KEY)); } catch { return PRESETS[0]; } }

@@ -286,6 +286,7 @@ def write_glb(path, nodes, materials, images):
     g = {'asset': {'version': '2.0', 'generator': 'Dirt Buggy tools/delta'}, 'scene': 0, 'scenes': [{'nodes': roots}], 'nodes': gn, 'meshes': meshes, 'materials': [{'name': k, **v} for k, v in materials.items()],
          'accessors': accs, 'bufferViews': views, 'images': ims, 'textures': texs, 'samplers': [{'magFilter': 9729, 'minFilter': 9987, 'wrapS': 10497, 'wrapT': 10497}]}
     if webp: g['extensionsUsed'] = ['EXT_texture_webp']; g['extensionsRequired'] = ['EXT_texture_webp']
+    if not ims: del g['images'], g['textures'], g['samplers']                     # an untextured model
     while len(buf) % 4: buf.append(0)
     g['buffers'] = [{'byteLength': len(buf)}]
     js = json.dumps(g, separators=(',', ':')).encode(); js += b' '*(-len(js) % 4)
