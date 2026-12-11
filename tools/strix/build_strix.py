@@ -204,6 +204,10 @@ for s in (1,):
     B.tube(TR, [(.648, 1.31, .43), (.68, 1.30, .41)], .012, 5, col=BLK)
     B.box(TR, (.74, 1.30, .415), (.17, .015, .006), .002, col=ORA)
 
+# ================================================================ slimming: the body, cage and cabin drawn above are narrowed; wheels, track and suspension are not
+KX, KY, Y0 = .86, .94, .30                                          # narrower, and a little lower above the floor
+for p in B.parts.values(): p.v = [(v[0]*KX, Y0+(v[1]-Y0)*KY if v[1] > Y0 else v[1], v[2]) for v in p.v]; p.n = [norm((n[0]/KX, n[1]/KY, n[2])) for n in p.n]
+
 # ================================================================ chassis and suspension
 B.box(TR, (0, .36, 0), (1.10, .10, 3.10), .03, col=DRK, mirror=False)
 B.box(TR, (0, .62, -1.20), (.70, .40, .55), .03, col=(.06, .06, .065), mirror=False)          # engine, seen through the gaps

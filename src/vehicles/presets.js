@@ -171,7 +171,7 @@ PRESETS.push(makeVehicle({
   view: { hood: [0.72, 0.7] },
   body: {
     mass: 820, cgHeight: 0.62, weightDistFront: 0.42, groundClearance: 0.30,
-    dimensions: { width: 1.92, height: 1.68, length: 3.8 },
+    dimensions: { width: 1.92, height: 1.60, length: 3.8 },
     inertiaScale: { x: 0.8, y: 0.8, z: 0.85 }, bodyFriction: 0.45,
   },
   geometry: { wheelbase: 2.44, trackFront: 1.62, trackRear: 1.62 },
