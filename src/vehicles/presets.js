@@ -159,45 +159,7 @@ PRESETS.push(makeVehicle({
   assists: { abs: false, tcs: false, stability: false },
 }));
 
-// Road tyres with a gravel-friendly compound: between the rally car's and a street tyre
-const TIRE_SPORT = { ...TIRE_RALLY, peakFrictionX: 1.14, peakFrictionY: 1.08, peakSlipAngle: 7.5, surfaceGrip: { Gravel: 1.3, Dirt: 1.3, Grass: 1.5, Sand: 1.25, Snow: 1.2 } };
-
-PRESETS.push(makeVehicle({
-  id: 'halden',
-  short: 'Halden', name: 'Halden CS', blurb: 'Late-80s rear-drive touring coupe. A high-revving four, a short wheelbase and a lively tail: steer it with the throttle.',
-  description: 'Two-door touring coupe: 1,270 kg with driver, 2.3 sixteen-valve four, about 195 hp at 6,750 rpm, close-ratio 5-speed, limited-slip rear differential, box-flared arches. No assists.',
-  figures: { drive: 'RWD', hp: 195, kg: 1270, sprint: 6.7, top: 235 },
-  color: 0xc0120e, accent: 0xf0f0f0, style: 'rally', raceNumber: '3',
-  model: { url: 'assets/models/halden.glb', prefix: 'Halden_', brakeMaterial: 'Halden_Taillight', env: 0.6, headlight: 0.18, glowIn: 0.03, noShadow: 'Metal|Detail|Headlight|Taillight|Glass' },
-  view: { hood: [0.62, 0.86] },
-  body: {
-    mass: 1270, cgHeight: 0.48, weightDistFront: 0.52, groundClearance: 0.13,
-    dimensions: { width: 1.68, height: 1.37, length: 4.345 },
-    inertiaScale: { x: 0.85, y: 0.85, z: 0.85 }, bodyFriction: 0.45,
-  },
-  geometry: { wheelbase: 2.565, trackFront: 1.42, trackRear: 1.42 },
-  suspension: {
-    front: { springRate: 34000, bumpDamping: 3000, reboundDamping: 4700, fastBumpThreshold: 0.35, fastBumpFactor: 0.4, restLength: 0.32, travel: 0.18, bumpStopRate: 160000, antiRollBar: 12000, camber: -1.4, camberGain: 8, toe: 0, caster: 8, rollCenterHeight: 0.09 },
-    rear: { springRate: 32000, bumpDamping: 2800, reboundDamping: 4400, fastBumpThreshold: 0.35, fastBumpFactor: 0.4, restLength: 0.32, travel: 0.19, bumpStopRate: 160000, antiRollBar: 10000, camber: -1.6, camberGain: 6, toe: 0.1, rollCenterHeight: 0.13 },
-    antiDive: 0.15, antiSquat: 0.2,
-  },
-  wheels: { front: { radius: 0.303, width: 0.205, inertia: 0.85 }, rear: { radius: 0.303, width: 0.205, inertia: 0.85 } },
-  tires: { front: { ...TIRE_SPORT }, rear: { ...TIRE_SPORT, peakFrictionY: 1.03 } },
-  engine: {
-    // a free-revving naturally aspirated four: 230 Nm at 4,750 rpm, 195 hp at 6,750
-    torqueCurve: [[1000, 140], [2000, 172], [3000, 196], [4000, 218], [4750, 230], [5500, 226], [6250, 216], [6750, 205], [7400, 180]],
-    idleRPM: 900, redlineRPM: 7250, limiterRPM: 7400, limiterCutTime: 0.05,
-    inertia: 0.11, engineBrakingTorque: 45, throttleResponse: 18, cylinders: 4,
-  },
-  transmission: { gearRatios: [3.72, 2.40, 1.77, 1.26, 1.0], reverseRatio: -4.23, finalDrive: 3.25, shiftTime: 0.1, clutchMaxTorque: 480, efficiency: 0.9, autoShiftUpRPM: 7000, autoShiftDownRPM: 4300 },
-  drivetrain: { layout: 'RWD', rearDiff: { type: 'lsd', preload: 50, powerLock: 0.35, coastLock: 0.2 } },
-  brakes: { maxTorque: 3800, bias: 0.64, handbrakeTorque: 2500 },
-  steering: { maxAngle: 45, ackermann: 0.6, steerSpeed: 5.0, speedSensitivity: 0.7, countersteerAssist: 0.4 },
-  aero: { dragCoefficient: 0.33, frontalArea: 1.9, liftCoefFront: 0.02, liftCoefRear: -0.05, angularDrag: 0.32 },
-  assists: { abs: false, tcs: false, stability: false },
-}));
-
-export const vehicleById =(id) => PRESETS.find((p) => p.id === id) ?? PRESETS[0];
+export const vehicleById = (id) => PRESETS.find((p) => p.id === id) ?? PRESETS[0];
 const VEHICLE_KEY = 'dirtBuggy.vehicle';
 /** the vehicle picked on the opening screen (the Rascal until you pick another) */
 export function savedVehicle() { try { return vehicleById(localStorage.getItem(VEHICLE_KEY)); } catch { return PRESETS[0]; } }
