@@ -79,6 +79,7 @@
 
   <script type="module">
     import { BUILD } from './src/version.js';
+    import { joinBackup } from './src/input/backup.js';
 
     const $ = (id) => document.getElementById(id);
     const peerIdFor = (code) => `dirt-buggy-2026-${String(code).replace(/\D/g, '').slice(0, 6)}`;
@@ -87,7 +88,7 @@
     $('build').textContent = `build ${BUILD}`;
     $('code').value = location.hash.replace(/\D/g, '') || localStorage.getItem('db-phone-code') || '';
 
-    let code = '', peer = null, conn = null, retry = 0, openTimer = 0, lastPing = 0, running = false, fails = 0;
+    let code = '', peer = null, conn = null, retry = 0, openTimer = 0, lastPing = 0, running = false;
     const setStatus = (t, cls = '') => { $('status').textContent = t; $('status').className = cls; };
 
     /* ------------------------------------------------------------ steering
@@ -95,7 +96,7 @@
        iOS reports gravity itself and Android the reaction to it, so iOS is negated; where the browser rotates the
        screen to landscape that guess is checked against which way it turned. Held sideways, up lies along ±x;
        turning the phone clockwise (as you look at it) swings up anticlockwise in the phone's frame: steer right. */
-    let flip = IOS ? -1 : 1, side = 1, steer = 0, lockDeg = 70, haveG = false;
+    let flip = IOS ? -1 : 1, side = 0, steer = 0, lockDeg = 70, haveG = false;
     function onMotion(e) {
       const g = e.accelerationIncludingGravity; if (!g || g.x == null) return;
       haveG = true;
@@ -106,7 +107,7 @@
         if (Math.sign(ux) !== want) { flip = -flip; ux = -ux; uy = -uy; }
       }
       if (Math.hypot(ux, uy) < 3) return;                        // lying flat: keep the last steer
-      if (Math.abs(uy) < 0.45 * Math.abs(ux)) side = Math.sign(ux);   // which way round it is held
+      if (!side || Math.abs(uy) < 0.45 * Math.abs(ux)) side = Math.sign(ux) || 1;   // which way round it is held (first reading: best guess)
       let a = Math.atan2(uy, ux) - (side > 0 ? 0 : Math.PI);
       a = Math.atan2(Math.sin(a), Math.cos(a));
       const deg = a * 180 / Math.PI, dz = 2;
@@ -120,7 +121,7 @@
     function layout() {
       const portrait = innerHeight > innerWidth, pad = $('pad');
       pad.classList.toggle('turn', portrait);
-      pad.classList.toggle('cw', portrait && side > 0);
+      pad.classList.toggle('cw', portrait && side >= 0);   // (no reading yet: as if held top-left)
       pad.classList.toggle('ccw', portrait && side < 0);
     }
     addEventListener('resize', layout);
@@ -166,31 +167,36 @@
       if (t === 'network' || t === 'server-error' || t === 'socket-error' || t === 'socket-closed' || t === 'disconnected') return 'Could not reach the connection service. Check the internet connection.';
       return `Connection problem${t ? ` (${t})` : ''}.`;
     }
+    /* Each attempt uses one of two services to find the game: the PeerJS broker, or the backup (public MQTT brokers,
+       src/input/backup.js). Either way the link itself is direct WebRTC. After a PeerJS failure the next tries go
+       through the backup, with PeerJS only every fourth try; whichever worked last is tried first next time.
+       Waits grow after each failure, PeerJS's most (its free broker locks out a network that reconnects too often). */
+    let tries = 0, gen = 0, peerFails = 0, backupFails = 0;
     function connect() {
       clearTimeout(retry); clearTimeout(openTimer);
-      const old = peer; peer = null; conn = null;
+      const old = peer, oldConn = conn; peer = null; conn = null;
       try { old?.destroy(); } catch { /* gone */ }
-      setStatus('Reaching the connection service…');
-      const p = (peer = new Peer(PEER_OPTIONS));
-      // waits double each time (3 s up to 2 min): the free broker locks out a network that reconnects too often
+      try { oldConn?.close(); } catch { /* gone */ }
+      const my = ++gen, viaBackup = tries % 4 !== 0;
+      tries++;
       const again = (msg) => {
-        if (peer !== p) return; clearTimeout(openTimer); clearTimeout(retry);
-        const wait = Math.min(120, 3 * 2 ** fails++);
-        setStatus(`${msg}${fails >= 3 ? ' The service may be limiting this network for a while.' : ''} Trying again in ${wait} s…`, 'bad');
+        if (gen !== my) return;
+        gen++; clearTimeout(openTimer); clearTimeout(retry);
+        const nextBackup = tries % 4 !== 0;
+        const wait = nextBackup ? (backupFails ? Math.min(30, 3 * 2 ** Math.min(backupFails, 4)) : 1) : Math.min(120, 3 * 2 ** peerFails);
+        viaBackup ? backupFails++ : peerFails++;
+        setStatus(`${msg} Trying again${nextBackup ? ' with the backup service' : ''} in ${wait} s…`, 'bad');
         retry = setTimeout(connect, wait * 1000);
       };
-      openTimer = setTimeout(() => again('The connection service did not answer.'), 10000);
-      p.on('error', (err) => again(peerError(err)));
-      p.on('open', () => {
-        if (peer !== p) return;
-        clearTimeout(openTimer);
-        setStatus(`Looking for game ${code}…`);
-        const c = (conn = p.connect(peerIdFor(code), { reliable: false, serialization: 'json' }));
+      const wire = (c) => {
+        conn = c;
         openTimer = setTimeout(() => again(`Game ${code} found, but the link did not open.`), 12000);
         c.on('open', () => {
           if (conn !== c) return;
-          clearTimeout(openTimer); lastPing = performance.now(); fails = 0;
-          setStatus(`Connected · game ${code}`, 'good');
+          clearTimeout(openTimer); lastPing = performance.now();
+          viaBackup ? (backupFails = 0) : (peerFails = 0);
+          tries = viaBackup ? 1 : 0;                             // reconnect the same way next time
+          setStatus(`Connected · game ${code}${viaBackup ? ' (backup service)' : ''}`, 'good');
           c.send({ t: 'hello', ua: navigator.userAgent, build: BUILD });
         });
         c.on('data', (m) => {
@@ -201,6 +207,23 @@
         });
         c.on('close', () => { if (conn === c) again('The game closed the link.'); });
         c.on('error', () => {});
+      };
+      if (viaBackup) {
+        setStatus('Reaching the backup connection service…');
+        joinBackup(code).then((c) => { if (gen !== my) { c.close(); return; } setStatus(`Linking to game ${code}…`); wire(c); })
+          .catch((err) => again(err.message || 'The backup service failed.'));
+        return;
+      }
+      if (typeof Peer === 'undefined') { again('PeerJS did not load.'); return; }
+      setStatus('Reaching the connection service…');
+      const p = (peer = new Peer(PEER_OPTIONS));
+      openTimer = setTimeout(() => again('The connection service did not answer.'), 10000);
+      p.on('error', (err) => { if (peer === p) again(peerError(err)); });
+      p.on('open', () => {
+        if (peer !== p || gen !== my) return;
+        clearTimeout(openTimer);
+        setStatus(`Looking for game ${code}…`);
+        wire(p.connect(peerIdFor(code), { reliable: false, serialization: 'json' }));
       });
     }
 

@@ -70,7 +70,11 @@ Gamepads work too (same default mapping as the Vehicle Sim).
 thumb and BRAKE under the left, plus Handbrake, Camera, Reset and Menu. The phone page also shows the speed and gear.
 **Steering lock** sets how far you turn the phone for full lock (default 70°). Portrait orientation lock is best: the page
 turns its layout to suit. There's no game server: the game registers with the PeerJS cloud broker under the code and the
-phone connects to it directly over WebRTC (`src/input/PhoneLink.js`), so both need internet. iOS only gives motion
+phone connects to it directly over WebRTC (`src/input/PhoneLink.js`), so both need internet. The free PeerJS broker
+locks out a network that reconnects too often (HTTP 429 for up to an hour), so retries back off, and there's a **backup
+service**: the game also listens on two public MQTT brokers (EMQX and HiveMQ), and after a PeerJS failure the phone posts
+its WebRTC offer there instead (`src/input/backup.js`). The link is still direct; the brokers only carry the offer and
+answer. The phone keeps using whichever service worked last, and the Phone tab says which one is in use. iOS only gives motion
 sensors to https pages, so a game running on localhost sends the phone to the published page.
 
 ## Bot AI and engine failures

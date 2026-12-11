@@ -3,6 +3,8 @@
 // steering (the phone held sideways like a wheel) and its touch pedals about 60 times a second. No game server.
 // The game pings the phone every second and sends back speed and gear for its screen.
 
+import { hostBackup } from './backup.js';
+
 const PEERJS = 'https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js';
 const QRLIB = 'https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.js';
 const PAGES = 'https://5panners.github.io/dirt-buggy/';
@@ -25,7 +27,7 @@ function loadScript(src) {
 export class PhoneLink {
   constructor() {
     this.code = localStorage.getItem(CODE_KEY) || newCode();
-    this.status = 'Off'; this.connected = false; this.device = '';
+    this.peerStatus = 'Off'; this.peerOk = false; this.backupN = 0; this.connected = false; this.device = '';
     this.peer = null; this.conn = null; this.lastData = 0; this.idRetries = 0;
     // what the phone is doing now: steer -1..1 (right +), pedals and buttons held
     this.state = { steer: 0, throttle: 0, brake: 0, handbrake: 0, camera: false, reset: false, menu: false };
@@ -47,13 +49,30 @@ export class PhoneLink {
 
   setLock(deg) { this.lockDeg = deg; localStorage.setItem('dirtBuggy.phoneLock', deg); this.send({ t: 'lock', deg }); }
 
-  _set(status) { this.status = status; this.onChange?.(); }
+  /** what the Phone tab shows: PeerJS's state, unless the backup is listening when PeerJS can't */
+  get status() {
+    if (this.connected) return `Phone connected${this.conn?.backup ? ' (backup service)' : ''}`;
+    if (this.peerOk) return 'Waiting for the phone';
+    if (this.backupN) return 'Waiting for the phone (on the backup service: PeerJS is unreachable)';
+    return this.peerStatus;
+  }
+  _set(status) { this.peerStatus = status; this.onChange?.(); }
 
   async start() {
-    if (this.peer && !this.peer.destroyed) return;
+    if (this.started) return;
+    this.started = true;
+    this._backup();
     this._set('Loading…');
     try { await loadScript(PEERJS); } catch { this._set('Could not load PeerJS (offline?)'); return; }
     this._host();
+  }
+
+  // the backup: listen for the phone's offer on public MQTT brokers too, for whenever PeerJS can't be reached
+  _backup() {
+    if (this.backupCode === this.code) return;
+    this.backupHost?.close(); this.backupN = 0;
+    this.backupCode = this.code;
+    this.backupHost = hostBackup(this.code, (c) => this._adopt(c), (n) => { this.backupN = n; this.onChange?.(); });
   }
 
   async qr() {
@@ -68,13 +87,15 @@ export class PhoneLink {
     return c;
   }
 
-  newCode() { clearTimeout(this._retryTimer); this._retryTimer = 0; this.code = newCode(); this.drop(); try { this.peer?.destroy(); } catch { /* gone */ } this.peer = null; this._host(); }
+  newCode() { clearTimeout(this._retryTimer); this._retryTimer = 0; this.code = newCode(); this.drop(); try { this.peer?.destroy(); } catch { /* gone */ } this.peer = null; if (window.Peer) this._host(); else this._backup(); }
 
   _host() {
     localStorage.setItem(CODE_KEY, this.code);
+    this._backup();                                       // (the code may have changed)
+    this.peerOk = false;
     this._set('Connecting to the broker…');
     const p = (this.peer = new window.Peer(peerIdFor(this.code), PEER_OPTIONS));
-    p.on('open', () => { if (this.peer !== p) return; this.idRetries = 0; this.fails = 0; if (!this.connected) this._set('Waiting for the phone'); });
+    p.on('open', () => { if (this.peer !== p) return; this.idRetries = 0; this.fails = 0; this.peerOk = true; this._set('Waiting for the phone'); });
     p.on('error', (err) => {
       if (this.peer !== p) return;
       if (err.type === 'unavailable-id') {
@@ -89,8 +110,13 @@ export class PhoneLink {
       this._retry(p);
     });
     // the broker link dropped after working (the phone link itself carries on): register again, gently
-    p.on('disconnected', () => { if (this.peer === p && !p.destroyed) this._retry(p); });
-    p.on('connection', (c) => {
+    p.on('disconnected', () => { if (this.peer === p && !p.destroyed) { this.peerOk = false; this._retry(p); } });
+    p.on('connection', (c) => this._adopt(c));
+  }
+
+  /** a phone link from either service; it replaces the current one once it has actually opened */
+  _adopt(c) {
+    {
       c.on('open', () => {
         if (this.conn && this.conn !== c) try { this.conn.close(); } catch { /* gone */ }
         this.conn = c; this.connected = true; this.lastData = performance.now();
@@ -111,7 +137,7 @@ export class PhoneLink {
       });
       c.on('close', () => { if (this.conn === c) this.drop('Phone disconnected'); });
       c.on('error', () => {});
-    });
+    }
   }
 
   /**
