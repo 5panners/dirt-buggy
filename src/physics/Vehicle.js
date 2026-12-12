@@ -158,7 +158,10 @@ export class Vehicle {
     if (this.input.hold) { throttle = 0; brake = 1; }
     else {
       if (a.autoGearbox) this._autoGearbox(dt, vFwd);
-      if (a.autoGearbox && gb.gear === -1) { throttle = this.input.brake; brake = this.input.throttle; }
+      // pedals swap in reverse (brake to back up, gas to stop), unless reverse was chosen outright (the phone's
+      // Reverse switch): then gas drives backwards, and in a forward gear it brakes until the car has stopped
+      if (a.autoGearbox && this.input.reverse) { if (gb.gear !== -1) { brake = Math.max(brake, throttle); throttle = 0; } }
+      else if (a.autoGearbox && gb.gear === -1) { throttle = this.input.brake; brake = this.input.throttle; }
     }
 
     this._updateSteering(dt, vFwd);
@@ -430,6 +433,12 @@ export class Vehicle {
   _autoGearbox(dt, vFwd) {
     const dtn = this.drivetrain, gb = dtn.gearbox, e = this.config.engine, tr = this.config.transmission;
     const thr = this.input.throttle, brk = this.input.brake;
+    // reverse chosen outright: into reverse once (nearly) stopped, and stay there
+    if (this.input.reverse) {
+      if (gb.gear !== -1 && Math.abs(vFwd) < 1.0 && !gb.shifting) gb.shiftTo(-1);
+      this.reverseTimer = 0;
+      return;
+    }
     // reverse selection
     if (gb.gear >= 0 && Math.abs(vFwd) < 1.0 && brk > 0.3 && thr < 0.05) {
       this.reverseTimer += dt;

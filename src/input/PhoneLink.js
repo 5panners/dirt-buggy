@@ -30,7 +30,7 @@ export class PhoneLink {
     this.peerStatus = 'Off'; this.peerOk = false; this.backupN = 0; this.connected = false; this.device = '';
     this.peer = null; this.conn = null; this.lastData = 0; this.idRetries = 0;
     // what the phone is doing now: steer -1..1 (right +), pedals and buttons held
-    this.state = { steer: 0, throttle: 0, brake: 0, handbrake: 0, camera: false, reset: false, menu: false };
+    this.state = { steer: 0, throttle: 0, brake: 0, reverse: false, camera: false, reset: false, menu: false };
     this.onChange = null;                 // status or connection changed (the Phone tab redraws)
     this.onConnect = null;                // (connected, device) for a toast
     this.lockDeg = +(localStorage.getItem('dirtBuggy.phoneLock') || 70);   // phone rotation for full lock
@@ -130,7 +130,7 @@ export class PhoneLink {
         this.lastData = performance.now();
         if (m.t === 'c') {
           const s = this.state, n = (v) => (Number.isFinite(v) ? Math.max(-1, Math.min(1, v)) : 0);
-          s.steer = n(m.s); s.throttle = Math.max(0, n(m.g)); s.brake = Math.max(0, n(m.b)); s.handbrake = m.h ? 1 : 0;
+          s.steer = n(m.s); s.throttle = Math.max(0, n(m.g)); s.brake = Math.max(0, n(m.b)); s.reverse = !!m.r;
           s.camera = !!m.cam; s.reset = !!m.rst; s.menu = !!m.menu;
         } else if (m.t === 'lockSet' && m.deg >= 20 && m.deg <= 180) { this.lockDeg = m.deg; localStorage.setItem('dirtBuggy.phoneLock', m.deg); this.onChange?.(); }
         else if (m.t === 'hello') { this.device = /iPhone/.test(m.ua) ? 'iPhone' : /Android/.test(m.ua) ? 'Android phone' : 'phone'; this.phoneBuild = m.build; this.onChange?.(); }
@@ -160,7 +160,7 @@ export class PhoneLink {
     const was = this.connected;
     try { this.conn?.close(); } catch { /* gone */ }
     this.conn = null; this.connected = false;
-    Object.assign(this.state, { steer: 0, throttle: 0, brake: 0, handbrake: 0, camera: false, reset: false, menu: false });
+    Object.assign(this.state, { steer: 0, throttle: 0, brake: 0, reverse: false, camera: false, reset: false, menu: false });
     if (status) this._set(status);
     if (was) this.onConnect?.(false, this.device);
   }

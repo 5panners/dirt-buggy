@@ -196,7 +196,8 @@ export class InputManager {
     const ph = this.phone?.live && !this.suspended ? this.phone.state : null, pk = (this.ph ||= { throttle: 0, brake: 0 });
     pk.throttle = ramp(pk.throttle, ph?.throttle || 0, 5, 10);
     pk.brake = ramp(pk.brake, ph?.brake || 0, 6, 10);
-    const phoneVals = ph ? { steer: ph.steer, throttle: pk.throttle, brake: pk.brake, handbrake: ph.handbrake, clutch: 0 } : null;
+    const phoneVals = ph ? { steer: ph.steer, throttle: pk.throttle, brake: pk.brake, handbrake: 0, clutch: 0 } : null;
+    s.reverse = !!ph?.reverse;                              // the phone's Reverse switch
     if (ph) {
       if (ph.camera) btn.camera = true;
       if (ph.reset) btn.reset = true;

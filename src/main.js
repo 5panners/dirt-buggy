@@ -267,7 +267,7 @@ class App {
         inp.pressed.shiftUp ? v.shiftUp() : v.shiftDown();
       }
       const s = inp.state, held = this.lights.held, race = this.race;   // on the grid: handbrake on (you can rev), car pinned
-      v.setInput(held ? { steer: s.steer, throttle: s.throttle, brake: 0, handbrake: 1, clutch: 0 } : { steer: s.steer, throttle: s.throttle, brake: s.brake, handbrake: s.handbrake, clutch: s.clutch });
+      v.setInput(held ? { steer: s.steer, throttle: s.throttle, brake: 0, handbrake: 1, clutch: 0, reverse: false } : { steer: s.steer, throttle: s.throttle, brake: s.brake, handbrake: s.handbrake, clutch: s.clutch, reverse: s.reverse });
       this.acc += dt;
       let n = 0, bump = 0;
       while (this.acc >= DT && n < MAX_STEPS_PER_FRAME) {
