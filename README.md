@@ -41,6 +41,16 @@ All are listed in `src/world/circuits.js`; the scenery in `TrackView.js` (grands
 follows each one's size and name, with `kerbStrips` per map; the grandstand sits beside
 whichever straight the line is on.
 
+## Track editor
+
+Every circuit card has an **✎ Edit** button (or press **E** on the selected card), and the **New track** card starts one from a shape (oval, bean, figure eight, hills) or a random layout. In a race, the menu's *Edit this track* opens the current circuit in the editor. Editing a built-in circuit makes a copy: the originals never change. Custom tracks are saved in the browser (`localStorage`, `dirtBuggy.tracks`) and show up as cards of their own.
+
+- **Plan view.** Drag points (Shift snaps to 5 m), double-click to add one, right-click to delete it, Shift-drag to box-select, and drag the grandstand and the jumps along the lap. Where the track crosses itself, click the crossing to make it flat or a jump over. Press **M** to colour the road by height.
+- **Profile.** The strip at the bottom shows height and banking round the lap. Drag the dots to raise or lower the road, and the bars to bank it.
+- **3D view (V).** A quick model of the track with its banking, humps, barriers, stand, lights and trees. Orbit it, or *Fly a lap*.
+- **Tabs.** *Track*: name, card colour, surface, width, kerbs, gravel and rolling land. *Barriers*: style, height and distance on each side. *Jumps & humps*: hump, dip, tabletop, kicker, whoops and rough ground. *Scenery*: trees, floodlights, and the stand's type, side and length. *Shape*: smooth, even out, simplify, rotate, scale, mirror, reverse, random hills and auto-banking. *File*: save, save as, import/export JSON, delete.
+- **Warnings.** The editor flags corners tighter than 12 m, a track that overlaps itself, points crowded together, slopes over 35% and layouts too big for the world. Undo and redo keep the last 150 steps. **?** lists every key.
+
 ## Controls
 
 W / ↑ throttle · S / ↓ brake and reverse · A D / ← → steer · Space handbrake · C camera · B look back · V watch the next car ·

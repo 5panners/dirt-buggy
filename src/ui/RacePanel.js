@@ -95,6 +95,7 @@ export class RacePanel {
         { id: 'start', button: true, label: () => (app.race ? 'Restart race' : 'Start race'), act: () => { this.close(); app.startRace(); } },
         { id: 'end', button: true, label: () => 'End race', act: () => { this.close(); app.endRace(); }, hidden: () => !app.race },
         { id: 'circuit', button: true, label: () => `Change vehicle or circuit (${app.vehicle.config.short}, ${app.world.map.name})`, act: () => app.changeCircuit() },
+        { id: 'editTrack', button: true, label: () => `Edit this track (${app.world.map.name}) in the track editor`, act: () => { try { sessionStorage.setItem('dirtBuggy.edit', app.world.map.id); } catch { /* ignore */ } app.changeCircuit(); } },
       ],
       graphics: [
         { label: 'Time of day', get: () => gfx().hourText, step: (d) => gfx().set('hour', ((Math.round(gfx().s.hour * 2) / 2 + d * 0.5) % 24 + 24) % 24), bar: () => gfx().s.hour / 24, sky: true },

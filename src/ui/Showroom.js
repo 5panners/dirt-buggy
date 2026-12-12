@@ -57,5 +57,8 @@ export class Showroom {
     this.renderer.render(this.scene, this.camera);
   }
 
+  /** stop turning while something covers it (the track editor) */
+  pause(on) { this.renderer.setAnimationLoop(on ? null : () => this.frame()); }
+
   dispose() { this.canvas.style.visibility = 'hidden'; this.renderer.setAnimationLoop(null); this.renderer.dispose(); this.renderer.forceContextLoss(); this.cars.clear(); }
 }

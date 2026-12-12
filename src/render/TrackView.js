@@ -100,7 +100,7 @@ export class TrackView {
       const k = j * S * n + i * S, x = i * S * res - half, z = j * S * res - half, q = j * m + i;
       H[q] = w.height[k];
       // bumps and banking fall between these 2 m points: keep the drawn ground under the road strip (its skirts hide the gap)
-      if (w.map.mixedRoad && w.trackIdx[k] >= 0 && w.trackDist[k] < w.track[w.trackIdx[k]].w / 2 - 0.5) H[q] -= 0.4;
+      if ((w.map.mixedRoad || w.map.shaped) && w.trackIdx[k] >= 0 && w.trackDist[k] < w.track[w.trackIdx[k]].w / 2 - 0.5) H[q] -= 0.4;
       // road courses draw the tarmac and kerbs as their own clean-edged strips (_kerbs), so the ground under them is grass
       const own = w.map.kerbStrips && (w.surface[k] === SURF[w.map.roadSurface ?? 'Asphalt'] || w.surface[k] === SURF.Kerb || (w.map.mixedRoad && w.surface[k] === SURF.Dirt));
       const sid = own ? SURF.Grass : w.surface[k], c = SURFACES[sid].color;
@@ -187,7 +187,7 @@ export class TrackView {
     const fenceTop = 4.2, posts = [];
     let acc = 0;
     const st = this.stand, byStand = (w) => {                    // only where the crowd is: in front of the grandstand, a little past each end
-      if (!st) return true;
+      if (!st) return false;                                    // no stand, no fence
       const dx = (w.ax + w.bx) / 2 - st.x, dz = (w.az + w.bz) / 2 - st.z, u = dx * st.dirx + dz * st.dirz, v = -dx * st.dirz + dz * st.dirx;
       return u > -2 && u < 40 && Math.abs(v) < st.len / 2 + 12;
     };
@@ -273,16 +273,20 @@ export class TrackView {
 
   _grandstand() {
     // along the outside of the main straight (x < -R), facing the track
-    const w = this.world, x0 = -(w.map.R ?? 60) - w.trackWidth / 2 - w.map.outerWall - 8, len = Math.min(160, (w.map.straight ?? 300) * 0.75);
+    const w = this.world, x0 = -(w.map.R ?? 60) - w.trackWidth / 2 - w.map.outerWall - 8; let len = Math.min(160, (w.map.straight ?? 300) * 0.75);
     // beside the start straight, on the side away from the middle of the circuit, facing the track
-    const s0 = w.track[0], T = w.track;
+    // (the track editor's scenery: which kind of stand, where round the lap, which side, how long)
+    const sc = w.map.scenery?.stand, type = sc?.type ?? (w.map.id === 'oval' ? 'modern' : 'classic');
+    if (type === 'none') { this.stand = null; return; }
+    const T = w.track, s0 = T[Math.round((((sc?.at ?? 0) % 1) + 1) % 1 * T.length) % T.length];
     const cx = T.reduce((a, t) => a + t.x, 0) / T.length, cz = T.reduce((a, t) => a + t.z, 0) / T.length;
-    const side = Math.sign((s0.x - cx) * s0.rx + (s0.z - cz) * s0.rz) || 1, dist = s0.w / 2 + (w.map.outerWall ?? 3) + 8;
+    const side = sc?.side === 'right' ? 1 : sc?.side === 'left' ? -1 : Math.sign((s0.x - cx) * s0.rx + (s0.z - cz) * s0.rz) || 1, dist = s0.w / 2 + (w.map.outerWall ?? 3) + 8;
     const sx = s0.x + s0.rx * side * dist, sz = s0.z + s0.rz * side * dist, dirx = -s0.rx * side, dirz = -s0.rz * side;   // dir: towards the track
     this.stand = { x: sx, z: sz, dirx, dirz, len };
     const g = new THREE.Group();
     const concrete = new THREE.MeshStandardMaterial({ color: 0xb9b6ae, roughness: 0.9 });
-    if (w.map.id === 'oval') { this.stand.len = len * 0.7; return this._realStand(g, len * 0.7, sx, sz, dirx, dirz); }
+    if (sc?.length) this.stand.len = len = Math.max(30, Math.min(300, sc.length));
+    if (type === 'modern') { if (!sc?.length) this.stand.len = len = len * 0.7; return this._realStand(g, len, sx, sz, dirx, dirz); }
     const seats = [];
     for (let r = 0; r < 12; r++) {
       const step = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.5 + r * 0.5, len), concrete);
@@ -304,7 +308,7 @@ export class TrackView {
 
   /** Red Clay Oval's grandstand: the full build (Grandstand.js), sat on the ground like the simple one */
   _realStand(g, len, sx, sz, dirx, dirz) {
-    const w = this.world, { seats, depth } = buildGrandstand(g, len, { noiseTexture, canvasTexture });
+    const w = this.world, { seats, depth } = buildGrandstand(g, len, { noiseTexture, canvasTexture, name: w.map.name });
     this.stand.depth = depth;
     this.crowd = new Crowd(g, this.stand, seats.map(([x, y, z]) => [x, y + 0.42, z]), { dressed: true });   // sat on the seat pans
     const yaw = Math.atan2(-dirz, dirx), zx = Math.sin(yaw), zz = Math.cos(yaw);
@@ -453,7 +457,7 @@ export class TrackView {
     const w = this.world, trees = this.trees = [];
     const ok = (x, z) => { const info = w.trackInfo(x, z); return Math.abs(x) < w.half - 4 && Math.abs(z) < w.half - 4 && (info.index < 0 || info.dist > w.track[info.index].w / 2 + 14) && !this._inStand(x, z); };
     const R = w.map.R, Hs = (w.map.straight ?? 300) / 2;
-    const nTrees = Math.round(600 * Math.min(2.2, (w.size / 560) ** 2));
+    const nTrees = Math.round(600 * Math.min(2.2, (w.size / 560) ** 2) * (w.map.scenery?.trees ?? 1));
     const plant = (x, z, kind) => {
       const inside = R && Math.abs(x) < R - 20 && Math.abs(z) < Hs + R - 20;   // an oval's infield: only a few
       if (!ok(x, z) || (inside && Math.random() < 0.85)) return false;
@@ -474,8 +478,9 @@ export class TrackView {
     const w = this.world, M = w.track.length;
     const steel = new THREE.MeshStandardMaterial({ color: 0x8a8f96, metalness: 0.6, roughness: 0.45 });
     const lamp = this.lampMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff3cc, emissiveIntensity: 0.6 });
-    for (let k = 0; k < 8; k++) {
-      const s = w.track[Math.round((k + 0.5) * M / 8) % M], off = s.w / 2 + w.map.outerWall + 10;
+    const nl = Math.round(w.map.scenery?.lights ?? 8);
+    for (let k = 0; k < nl; k++) {
+      const s = w.track[Math.round((k + 0.5) * M / nl) % M], off = s.w / 2 + w.map.outerWall + 10;
       const x = s.x + s.rx * off, z = s.z + s.rz * off, y = w.heightAt(x, z);
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.4, 26, 8), steel); pole.position.set(x, y + 13, z); pole.castShadow = true;
       // a floodlight: a dark housing with the lit lens on its front, canted steeply down at the track (no roll); it pivots

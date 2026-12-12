@@ -8,7 +8,8 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
 export const STAND = { POD: 2.6, WALK: 2.0, ROWS: 18, D: 0.8, H: 0.4, FIRST: 0.35, AISLE: 1.3, BLOCK: 13 };
 
-export function buildGrandstand(g, len, { noiseTexture, canvasTexture }) {
+export function buildGrandstand(g, len, { noiseTexture, canvasTexture, name = 'Red Clay Oval' }) {
+  const NAME = name.toUpperCase();
   const { POD, WALK, ROWS, D, H, FIRST, AISLE, BLOCK } = STAND;
   const tread = (r) => POD + FIRST + r * H;                 // top of row r's tread
   const front = (r) => -WALK - r * D;                       // front edge of row r
@@ -33,7 +34,7 @@ export function buildGrandstand(g, len, { noiseTexture, canvasTexture }) {
 
   // ---- sponsor boards along the podium front (made-up sponsors), and a darker walkway
   const boards = canvasTexture(2048, 128, (c, W, Hh) => {
-    const ads = [['#c1272d', '#fff', 'RED CLAY OVAL'], ['#1d2a44', '#e2b62a', 'DUSTLINE OIL'], ['#f2f2f2', '#1d2a44', 'KESTREL TYRES'], ['#e2b62a', '#1d1d1d', 'RASCAL BUGGIES'], ['#2f6f3a', '#fff', 'GREENFIELD FEEDS'], ['#111', '#e8462b', 'TORQUE ENERGY']];
+    const ads = [['#c1272d', '#fff', NAME], ['#1d2a44', '#e2b62a', 'DUSTLINE OIL'], ['#f2f2f2', '#1d2a44', 'KESTREL TYRES'], ['#e2b62a', '#1d1d1d', 'RASCAL BUGGIES'], ['#2f6f3a', '#fff', 'GREENFIELD FEEDS'], ['#111', '#e8462b', 'TORQUE ENERGY']];
     const w = W / ads.length;
     ads.forEach(([bg, fg, t], i) => {
       c.fillStyle = bg; c.fillRect(i * w, 0, w, Hh);
@@ -103,7 +104,7 @@ export function buildGrandstand(g, len, { noiseTexture, canvasTexture }) {
   roof.rotation.z = roofAng; roof.position.set((XF + RB) / 2, (ROOF_F + ROOF_B) / 2, 0);
   const fasciaTex = canvasTexture(1024, 64, (c, W, Hh) => {
     c.fillStyle = '#9e1f24'; c.fillRect(0, 0, W, Hh); c.fillStyle = '#ffffff'; c.fillRect(0, Hh - 5, W, 3);
-    c.font = `bold ${Hh * 0.6}px Arial Black, Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText('RED CLAY OVAL', W / 2, Hh / 2 - 2);
+    c.font = `bold ${Hh * 0.6}px Arial Black, Arial, sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(NAME, W / 2, Hh / 2 - 2, W * 0.95);
   });
   fasciaTex.wrapS = THREE.RepeatWrapping; fasciaTex.repeat.set(len / 30, 1);
   const fm = new THREE.MeshStandardMaterial({ map: fasciaTex, roughness: 0.6 }), fc = new THREE.MeshStandardMaterial({ color: 0x9e1f24, roughness: 0.6 });
@@ -137,7 +138,7 @@ export function buildGrandstand(g, len, { noiseTexture, canvasTexture }) {
   // ---- seats: red, with the circuit's name in white across the rake (as it reads from the track)
   const seats = [], zs = [];
   for (let z = -len / 2 + 0.55; z < len / 2 - 0.5; z += 0.52) if (!inAisle(z)) zs.push(z);
-  const cols = zs.length, mask = canvasMask(cols, ROWS, 'RED CLAY OVAL');
+  const cols = zs.length, mask = canvasMask(cols, ROWS, NAME);
   const seatGeo = mergeGeometries([
     new THREE.BoxGeometry(0.4, 0.06, 0.44).translate(0.0, 0.42, 0),        // the pan
     new THREE.BoxGeometry(0.05, 0.42, 0.44).translate(-0.2, 0.62, 0),      // the back

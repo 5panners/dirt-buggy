@@ -5,7 +5,8 @@
 //   Corkscrew Hills  after Laguna Seca: a long climb to the crest, then a blind left-right that drops away steeply
 // These are first layouts for testing: the scenery is the shared parkland (trees, lights, grandstand) for now.
 import { SURF } from './Surfaces.js';
-import { fbm } from './noise.js';
+import { fbm, valueNoise } from './noise.js';
+import { smoothstep } from '../physics/math.js';
 
 const cr = (a, b, c, d, t) => 0.5 * ((2 * b) + (-a + c) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (-a + 3 * b - 3 * c + d) * t * t * t);
 
@@ -30,6 +31,23 @@ function trimEnds(runs, reach = 8) {                     // reach: how many poin
   for (const [run, { a, b }] of ends) run.splice(0, run.length, ...(a ? [a[1]] : []), ...run.slice(a ? a[0] + 1 : 0, b ? b[0] + 1 : run.length), ...(b ? [b[1]] : []));
 }
 
+const cosUp = (u, l) => 0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, Math.max(0, u / l)));
+/** a feature's shape along the road: { len, h(u metres in, lat), jump } (the track editor's humps and jumps) */
+export function featureProfile({ type, length = 24, height = 1 }) {
+  const L = Math.max(4, length), H = height;
+  switch (type) {
+    case 'dip': return { len: L, h: (u) => -H * Math.sin(Math.PI * u / L) ** 2 };
+    case 'tabletop': { const up = L * 0.3, top = L * 0.25, down = L - up - top; return { len: L, jump: true, h: (u) => H * (u < up + top ? cosUp(u, up) : 1 - cosUp(u - up - top, down)) }; }
+    case 'kicker': {
+      const kick = L * 0.28, gap = L * 0.16, lead = L * 0.12, land = L - kick - gap - lead, landH = H * 0.78;
+      return { len: L, jump: true, h: (u) => (u <= kick ? H * (u / kick) ** 1.6 : u < kick + gap ? 0 : u < kick + gap + lead ? landH * cosUp(u - kick - gap, lead) : landH * (1 - (u - kick - gap - lead) / land) ** 1.25) };
+    }
+    case 'whoops': { const count = Math.max(2, Math.round(L / 10)), wave = L / count; return { len: L, h: (u) => H * (0.5 - 0.5 * Math.cos(2 * Math.PI * u / wave)) }; }
+    case 'rough': return { len: L, h: (u, lat) => H * smoothstep(0, 8, u) * smoothstep(L, L - 8, u) * (valueNoise(u / 3 + 7, lat / 3 + 7) + 0.5 * valueNoise(u / 1.6 + 16, lat / 1.6)) };
+    default: return { len: L, jump: H > 0.7, h: (u) => H * Math.sin(Math.PI * u / L) ** 2 };   // hump
+  }
+}
+
 /**
  * @param {object} o
  *   id, name, blurb, accent   for the cards and the HUD
@@ -46,15 +64,26 @@ function trimEnds(runs, reach = 8) {                     // reach: how many poin
  *                 itself is a flat crossroads. Kerbs and barriers stop short of the other road at every crossing.
  *   surface       'Asphalt' (default) or 'Dirt': a dirt road has no kerbs, and the bots allow for its grip
  *   jumpShape     { kickLen, kickH, curve, margin, landLen, landH, lead } to change the jump's ramps (m)
+ * Also (the track editor's options, src/world/custom.js):
+ *   ctrl[i][4]    the track's width at that point (m), else `width`
+ *   barriers      { left, right }: a barrier per side ({ style: 'none' | 'tyrewall' | 'concrete', offset, height, fence }), in place of `barrier`
+ *   kerbs         'none': no kerbs or painted edge lines anywhere
+ *   features      [{ type: 'hump' | 'dip' | 'tabletop' | 'kicker' | 'whoops' | 'rough', at (fraction of the lap), length, height, name }]
+ *                 shaped into the ground across the road, eased out a few metres past each edge
+ *   hills         how rolling the land is (m, default 2.5)
+ *   scenery       { trees (x the usual number), lights (floodlight towers), stand: { type: 'modern' | 'classic' | 'none', at, side, length } }
  */
 export function makeCircuit(o) {
   // scaled, then centred on the origin (the world is a square round it, sized to fit with room for scenery)
-  const sc = o.scale ?? 1, raw = o.ctrl.map(([x, z, y = 0, b = 0]) => [x * sc, z * sc, y * (o.yScale ?? 1), b]);
+  const sc = o.scale ?? 1, raw = o.ctrl.map(([x, z, y = 0, b = 0, w]) => [x * sc, z * sc, y * (o.yScale ?? 1), b, w]);
   const xs = raw.map((p) => p[0]), zs = raw.map((p) => p[1]);
   const mx = (Math.min(...xs) + Math.max(...xs)) / 2, mz = (Math.min(...zs) + Math.max(...zs)) / 2;
-  const ctrl = raw.map(([x, z, y, b]) => [x - mx, z - mz, y, b]);
+  const ctrl = raw.map(([x, z, y, b, w]) => [x - mx, z - mz, y, b, w]);
   const SIZE = Math.ceil((Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...zs) - Math.min(...zs)) + 200) / 20) * 20;
   const { width: WIDTH = 11, barrier = { offset: 8, style: 'tyrewall', height: 0.9 } } = o;
+  const SIDES = o.barriers ?? { left: barrier, right: barrier }, sideOf = (side) => (side > 0 ? SIDES.right : SIDES.left) ?? barrier;
+  const walled = [SIDES.left, SIDES.right].filter((b) => b && b.style !== 'none'), OFFSET = walled.length ? Math.max(...walled.map((b) => b.offset ?? 8)) : 8;
+  const FEATURES = (o.features ?? []).map((f) => ({ ...f, prof: featureProfile(f) }));
   const N = ctrl.length, P = (i) => ctrl[(i + N) % N];
   // the same closed Catmull-Rom the world uses, sampled densely: card outline, lap length, elevation, corner count
   const dense = [];
@@ -132,7 +161,13 @@ export function makeCircuit(o) {
     },
     // no kerbs where the track crosses itself (they'd be painted across the other road), nor over the jump's gap
     prepare(world) {
-      if (o.surface === 'Dirt') for (const s of world.track) s.kerb = false;
+      if (o.surface === 'Dirt' || o.kerbs === 'none') for (const s of world.track) s.kerb = false;
+      const M = world.track.length;
+      for (const f of FEATURES) {                                  // bots hold their line up to and over a jump
+        if (!f.prof.jump) continue;
+        const s0 = Math.round(f.at * M);
+        for (let k = -30; k < f.prof.len + 4; k++) world.track[(((s0 + k) % M) + M) % M].jump = true;
+      }
       for (const s of world.track) for (const c of crossings) if (Math.hypot(s.x - c.x, s.z - c.z) < clear(c)) s.kerb = false;
       // the run-up, flight and landing of the jump (bots hold their line through it: no passing, no drifting)
       for (const s of world.track) for (const c of crossings) {
@@ -147,43 +182,59 @@ export function makeCircuit(o) {
     cardPoints: dense.map(([x, z]) => [x, z]),
     size: SIZE,
     trackWidth: WIDTH,
-    trackPoints: ctrl.map(([x, z, y = 0, bank = 0]) => [x, z, y, bank, WIDTH]),
+    trackPoints: ctrl.map(([x, z, y = 0, bank = 0, w]) => [x, z, y, bank, w ?? WIDTH]),
     kerbStrips: true,
     edgeLines: true,                            // a white line along each edge of the tarmac (where s.kerb allows), no raised kerbs
     runoff: 0,                                  // grass right up to the edge
     blend: o.blend ?? 20,
-    outerWall: barrier.offset, innerWall: barrier.offset,
+    outerWall: OFFSET, innerWall: OFFSET,
+    scenery: o.scenery, source: o, custom: !!o.custom,
+    shaped: FEATURES.length > 0,                // humps and jumps in the ground: the drawn ground sinks under the road so it can't poke through
     botMargin: o.botMargin ?? 1.0,
     dist(world, sample) { return sample.i; },
     sampleAt(world, s) { const n = world.trackLength; return world.track[((Math.round(s) % n) + n) % n]; },
 
-    terrain(x, z) { return landHeight(x, z) + fbm(x * 0.006, z * 0.006, 3) * 2.5; },
+    terrain(x, z) { return landHeight(x, z) + fbm(x * 0.006, z * 0.006, 3) * (o.hills ?? 2.5); },
+    adjust: FEATURES.length ? (x, z, A, world, info) => {
+      if (info.idx < 0) return;
+      const M = world.track.length, s = world.track[info.idx], hw = s.w / 2;
+      const side = 1 - smoothstep(hw + 0.5, hw + 5, info.d);
+      if (side <= 0) return;
+      for (const f of FEATURES) {
+        const u = ((info.idx - Math.round(f.at * M)) % M + M) % M;
+        if (u < f.prof.len) A.h += f.prof.h(u, info.lat) * side;
+      }
+    } : undefined,
     paint() { return SURF.Grass; },
-    gravel: o.gravel === false ? undefined : (s, lat, d, hw) => Math.abs(s.curv) > 1 / 45 && Math.sign(lat) === -Math.sign(s.curv) && d > hw + 3 && d < hw + barrier.offset - 0.5,
+    gravel: o.gravel === false ? undefined : (s, lat, d, hw) => Math.abs(s.curv) > 1 / 45 && Math.sign(lat) === -Math.sign(s.curv) && d > hw + 3 && d < hw + (sideOf(Math.sign(lat)).style === 'none' ? OFFSET : sideOf(Math.sign(lat)).offset ?? OFFSET) - 0.5,
     sky: { top: 0x4a86d0, bottom: 0xd8e6f2, fog: 0xd9e3ea, fogNear: 300, fogFar: 1500 },
 
     walls(world) {
-      const T = world.track, n = T.length, off = WIDTH / 2 + barrier.offset, near = WIDTH / 2 + Math.min(4, barrier.offset - 0.3), runs = [];
+      const T = world.track, n = T.length, runs = [];
       for (const side of [1, -1]) {
+        const b = sideOf(side);
+        if (!b || b.style === 'none') continue;
         let run = [];
         const flush = () => { if (run.length > 1) runs.push(run); run = []; };
         for (let i = 0; i <= n; i += 2) {
-          const s = T[i % n], inside = Math.sign(s.curv) === side && Math.abs(s.curv) > 1 / (off + 6);
+          const s = T[i % n], off = s.w / 2 + (b.offset ?? 8), near = s.w / 2 + Math.min(4, (b.offset ?? 8) - 0.3), inside = Math.sign(s.curv) === side && Math.abs(s.curv) > 1 / (off + 6);
           const x = s.x + s.rx * off * side, z = s.z + s.rz * off * side;
           let clear = !inside;
           for (let j = 0; clear && j < n; j += 3) if (Math.hypot(T[j].x - x, T[j].z - z) < near) clear = false;
           if (clear) run.push([x, z]); else flush();
         }
         flush();
+        for (let k = runs.length - 1; k >= 0 && !runs[k].b; k--) runs[k].b = b;     // this side's runs remember their barrier
       }
       trimEnds(runs);
-      for (const run of runs) world.addWall(run, { height: barrier.height ?? 0.9, thickness: barrier.style === 'concrete' ? 0.5 : 0.8, style: barrier.style, fence: !!barrier.fence });
+      for (const run of runs) { const b = run.b ?? barrier; world.addWall(run, { height: b.height ?? 0.9, thickness: b.style === 'concrete' ? 0.5 : 0.8, style: b.style, fence: !!b.fence }); }
     },
 
     spawns(world) {
       const n = world.trackLength;
       const on = (i) => { const t = world.track[((Math.round(i) % n) + n) % n]; return { x: t.x, z: t.z, yaw: Math.atan2(t.tx, t.tz) }; };
-      return Object.fromEntries([['Start line', on(-20)], ...spawnList.map(([name, f]) => [name, on(n * f)])]);
+      const named = FEATURES.filter((f) => f.name).map((f) => [f.name, f.at - 40 / n]);       // just before each named feature
+      return Object.fromEntries([['Start line', on(-20)], ...spawnList.map(([name, f]) => [name, on(n * f)]), ...named.map(([name, f]) => [name, on(n * f)])]);
     },
   };
 }
