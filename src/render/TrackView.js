@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { makeForest } from './Trees.js';
 import { Crowd } from './Crowd.js';
+import { buildGrandstand } from './Grandstand.js';
 import { SURFACES, SURF } from '../world/Surfaces.js';
 import { valueNoise, fbm, groundLumps } from '../world/noise.js';
 const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -271,6 +272,7 @@ export class TrackView {
     this.stand = { x: sx, z: sz, dirx, dirz, len };
     const g = new THREE.Group();
     const concrete = new THREE.MeshStandardMaterial({ color: 0xb9b6ae, roughness: 0.9 });
+    if (w.map.id === 'oval') return this._realStand(g, len, sx, sz, dirx, dirz);
     const seats = [];
     for (let r = 0; r < 12; r++) {
       const step = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.5 + r * 0.5, len), concrete);
@@ -290,10 +292,24 @@ export class TrackView {
     this.scene.add(g);
   }
 
+  /** Red Clay Oval's grandstand: the full build (Grandstand.js), sat on the ground like the simple one */
+  _realStand(g, len, sx, sz, dirx, dirz) {
+    const w = this.world, { seats, depth } = buildGrandstand(g, len, { noiseTexture, canvasTexture });
+    this.stand.depth = depth;
+    this.crowd = new Crowd(g, this.stand, seats, { real: true });
+    const yaw = Math.atan2(-dirz, dirx), zx = Math.sin(yaw), zz = Math.cos(yaw);
+    const hA = w.heightAt(sx + zx * len / 2, sz + zz * len / 2, false), hB = w.heightAt(sx - zx * len / 2, sz - zz * len / 2, false);
+    g.rotation.order = 'YXZ'; g.rotation.y = yaw; g.rotation.x = -Math.atan2(hA - hB, len);
+    g.position.set(sx, w.heightAt(sx, sz, false) - 0.2, sz);
+    const foot = new THREE.Mesh(new THREE.BoxGeometry(depth, 4, len + 1), new THREE.MeshStandardMaterial({ color: 0x8d8a83, roughness: 0.95 }));
+    foot.position.set(-depth / 2 + 0.3, -2.1, 0); foot.receiveShadow = true; g.add(foot);
+    this.scene.add(g);
+  }
+
   _inStand(x, z) {
     const st = this.stand; if (!st) return false;
     const dx = x - st.x, dz = z - st.z, u = dx * st.dirx + dz * st.dirz, v = -dx * st.dirz + dz * st.dirx;
-    return u > -26 && u < 4 && Math.abs(v) < st.len / 2 + 10;
+    return u > -Math.max(26, (st.depth || 0) + 6) && u < 4 && Math.abs(v) < st.len / 2 + 10;
   }
 
   /** maps with kerbStrips (road courses): the tarmac, and along both edges either red-and-white kerbs (1.2 m wide, 2 m blocks) or,
