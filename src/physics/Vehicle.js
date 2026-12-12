@@ -533,7 +533,7 @@ export class Vehicle {
    * Wall collisions: each contact point is tested against nearby wall slabs and
    * resolved with a normal impulse (some restitution on hard hits, much more off tyre barriers), a Coulomb
    * friction impulse (scraping) and a non-energetic position correction.
-   * Exposes wallContact {x, y, z, nx, nz, scrape, impact} for sparks/sound/rumble.
+   * Exposes wallContact {x, y, z, nx, nz, scrape, impact, style} for sparks/sound/rumble.
    */
   _wallCollisions(dt) {
     const world = this.world;
@@ -580,7 +580,7 @@ export class Vehicle {
         }
         body.position.addScaled(N, Math.min(pen, 0.3) * 0.5);
         const impact = Math.max(0, -vn);
-        if (!best || impact + vt * 0.1 > best.impact + best.scrape * 0.1) best = { x: _p.x, y: _p.y, z: _p.z, nx: n.nx, nz: n.nz, scrape: vt, impact };
+        if (!best || impact + vt * 0.1 > best.impact + best.scrape * 0.1) best = { x: _p.x, y: _p.y, z: _p.z, nx: n.nx, nz: n.nz, scrape: vt, impact, style: w.style };
       }
     }
     if (best) {

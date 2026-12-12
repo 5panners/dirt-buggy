@@ -42,7 +42,7 @@ export class Effects {
     this.last = [null, null, null, null];
 
     // ---- sparks (additive, gravity, short-lived) for wall/hull scraping
-    const K = this.K = 600;
+    const K = this.K = 1200;
     this.kPos = new Float32Array(K * 3); this.kVel = new Float32Array(K * 3); this.kLife = new Float32Array(K); this.kCol = new Float32Array(K * 4);
     this.ki = 0;
     const kg = new THREE.BufferGeometry();
@@ -50,8 +50,8 @@ export class Effects {
     kg.setAttribute('color', new THREE.BufferAttribute(this.kCol, 4));
     this.sparks = new THREE.Points(kg, new THREE.ShaderMaterial({
       transparent: true, depthWrite: false, blending: THREE.AdditiveBlending,
-      vertexShader: `attribute vec4 color; varying vec4 vC; void main(){ vC = color; vec4 mv = modelViewMatrix*vec4(position,1.0); gl_PointSize = min(60.0 / -mv.z, 8.0); gl_Position = projectionMatrix*mv; }`,
-      fragmentShader: `varying vec4 vC; void main(){ vec2 d = gl_PointCoord-0.5; if(dot(d,d)>0.25) discard; gl_FragColor = vec4(vC.rgb*vC.a, vC.a); }`,
+      vertexShader: `attribute vec4 color; varying vec4 vC; void main(){ vC = color; vec4 mv = modelViewMatrix*vec4(position,1.0); gl_PointSize = clamp(30.0 / -mv.z, 1.5, 4.0); gl_Position = projectionMatrix*mv; }`,
+      fragmentShader: `varying vec4 vC; void main(){ vec2 d = gl_PointCoord-0.5; float r = dot(d,d); if(r>0.25) discard; float f = 1.0 - r * 2.5; gl_FragColor = vec4(vC.rgb*vC.a*f, vC.a*f); }`,
     }));
     this.sparks.frustumCulled = false;
     scene.add(this.sparks);
@@ -60,11 +60,11 @@ export class Effects {
   spark(c, n) {
     for (let k = 0; k < n; k++) {
       const i = this.ki; this.ki = (this.ki + 1) % this.K;
-      const sp = 2 + Math.random() * 6;
+      const sp = 2 + Math.random() * 8;
       this.kPos.set([c.x, c.y, c.z], i * 3);
       // spray off the wall and along the direction of travel
       this.kVel.set([c.nx * sp * 0.6 + (Math.random() - 0.5) * 3 + c.vx * 0.6, 1 + Math.random() * 3, c.nz * sp * 0.6 + (Math.random() - 0.5) * 3 + c.vz * 0.6], i * 3);
-      this.kLife[i] = 0.25 + Math.random() * 0.35;
+      this.kLife[i] = 0.12 + Math.random() * 0.28;
     }
   }
 
@@ -126,9 +126,9 @@ export class Effects {
     g.attributes.position.needsUpdate = g.attributes.color.needsUpdate = g.attributes.size.needsUpdate = true;
     // wall scrape sparks
     const wc = vehicle.wallContact;
-    if (wc && (wc.scrape > 2 || wc.impact > 2)) {
+    if (wc && wc.style === 'concrete' && (wc.scrape > 2 || wc.impact > 2)) {           // metal on stone only: tyre barriers don't spark
       const v = vehicle.body.velocity;
-      this.spark({ ...wc, vx: v.x, vz: v.z }, Math.min(30, Math.round(wc.scrape * 0.6 + wc.impact * 2)));
+      this.spark({ ...wc, vx: v.x, vz: v.z }, Math.min(45, Math.round(wc.scrape * 0.9 + wc.impact * 3)));
     }
     const KP = this.kPos, KV = this.kVel, KL = this.kLife, KC = this.kCol;
     for (let i = 0; i < this.K; i++) {
