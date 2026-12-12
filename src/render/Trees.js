@@ -10,11 +10,21 @@ import { TREE_ATLAS as A } from './treeAtlas.js';
 export const TREE_KINDS = [...new Set(A.trees.map((t) => t.kind))];
 export const treeVariants = (kind) => A.trees.filter((t) => t.kind === kind).length;
 
+// The pictures are re-laid on load with a clear gutter round each one: packed edge to edge, the smaller mipmaps of a far
+// tree mixed in the trunk of the picture above or beside it, which showed as dark flecks in the sky over the treeline.
+const PAD = 32, CELL = A.tile + PAD * 2, AW = A.cols * CELL, AH = A.rows * CELL;
+
 let mats = null;
 /** [leaves, shadow depth]: one texture for all the trees */
 export function treeMaterials() {
   if (mats) return mats;
-  const map = new THREE.TextureLoader().load(new URL('../../' + A.url, import.meta.url).href);
+  const canvas = document.createElement('canvas'); canvas.width = AW; canvas.height = AH;
+  const map = new THREE.CanvasTexture(canvas);
+  new THREE.ImageLoader().load(new URL('../../' + A.url, import.meta.url).href, (img) => {
+    const g = canvas.getContext('2d'), T = A.tile;
+    for (let r = 0; r < A.rows; r++) for (let c = 0; c < A.cols; c++) g.drawImage(img, c * T, r * T, T, T, c * CELL + PAD, r * CELL + PAD, T, T);
+    map.needsUpdate = true;
+  });
   map.colorSpace = THREE.SRGBColorSpace; map.anisotropy = 8;
   mats = [
     new THREE.MeshLambertMaterial({ map, alphaTest: 0.45 }),   // one-sided: double-sided would flip the normal and darken the back
@@ -27,10 +37,10 @@ const geoms = new Map();
 /** the three crossed planes of one baked tree, at its real size (metres, base at the origin) */
 export function treeGeometry(tree) {
   if (geoms.has(tree)) return geoms.get(tree);
-  const s = tree.size, h = s / 2, pos = [], nor = [], uv = [], cw = 1 / A.cols, ch = 1 / A.rows;
+  const s = tree.size, h = s / 2, pos = [], nor = [], uv = [], cw = A.tile / AW, ch = A.tile / AH;
   tree.tiles.forEach(([c, r], k) => {
     const a = (k * Math.PI) / tree.tiles.length, dx = Math.cos(a) * h, dz = -Math.sin(a) * h;   // plane k faces the way picture k was taken
-    const y0 = -A.below, y1 = s - A.below, u0 = c * cw, u1 = u0 + cw, v1 = 1 - r * ch, v0 = v1 - ch;
+    const y0 = -A.below, y1 = s - A.below, u0 = (c * CELL + PAD) / AW, u1 = u0 + cw, v1 = 1 - (r * CELL + PAD) / AH, v0 = v1 - ch;
     const P = [[-dx, y0, -dz, u0, v0], [dx, y0, dz, u1, v0], [dx, y1, dz, u1, v1], [-dx, y1, -dz, u0, v1]];
     for (const i of [0, 1, 2, 0, 2, 3, 0, 2, 1, 0, 3, 2]) { pos.push(P[i][0], P[i][1], P[i][2]); uv.push(P[i][3], P[i][4]); nor.push(0, 1, 0); }   // both faces, lit as from above: no plane goes dark
   });
