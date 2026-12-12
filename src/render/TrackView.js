@@ -58,11 +58,11 @@ export class TrackView {
   constructor(world, scene) {
     this.world = world; this.scene = scene;
     this._sky();
+    this._grandstand();                                         // first: the catch fence only runs in front of it
     this._walls();
     this._startLine();
     this._kerbs();
     this._boards();
-    this._grandstand();
     this._planTrees();                                          // before the ground, which darkens under them
     this._ground();
     this._lightsAndTrees();
@@ -186,8 +186,18 @@ export class TrackView {
     // catch fence above the outer wall: posts plus a see-through mesh panel
     const fenceTop = 4.2, posts = [];
     let acc = 0;
-    const fenced = concrete.filter((w) => w.fence);
-    for (const w of fenced) { acc += w.len; if (acc > 6) { acc = 0; posts.push(w); } }
+    const st = this.stand, byStand = (w) => {                    // only where the crowd is: in front of the grandstand, a little past each end
+      if (!st) return true;
+      const dx = (w.ax + w.bx) / 2 - st.x, dz = (w.az + w.bz) / 2 - st.z, u = dx * st.dirx + dz * st.dirz, v = -dx * st.dirz + dz * st.dirx;
+      return u > -2 && u < 40 && Math.abs(v) < st.len / 2 + 12;
+    };
+    const fenced = concrete.filter((w) => w.fence && byStand(w));
+    const joined = (a, b) => a && b && Math.hypot(a.bx - b.ax, a.bz - b.az) < 0.01;
+    fenced.forEach((w, i) => {                                  // a post every 6 m or so, and one at each end of a run
+      if (!joined(fenced[i - 1], w)) { posts.push({ bx: w.ax, bz: w.az, top: w.top }); acc = 0; }
+      acc += w.len;
+      if (acc > 6 || !joined(w, fenced[i + 1])) { acc = 0; posts.push(w); }
+    });
     const postMesh = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.05, 0.05, 1, 6), new THREE.MeshStandardMaterial({ color: 0x8a8f96, metalness: 0.6, roughness: 0.4 }), posts.length);
     posts.forEach((w, i) => {
       dummy.position.set(w.bx, w.top + fenceTop / 2, w.bz); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, fenceTop, 1);
