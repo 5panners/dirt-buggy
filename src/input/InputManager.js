@@ -194,10 +194,10 @@ export class InputManager {
     for (const a of ACTIONS) btn[a.id] = a.kind === 'button' ? has(KEYS[a.id] || []) : false;
     // the phone controller: steering straight through, its on/off pedals ramped like keys
     const ph = this.phone?.live && !this.suspended ? this.phone.state : null, pk = (this.ph ||= { throttle: 0, brake: 0 });
-    pk.throttle = ramp(pk.throttle, ph?.throttle || 0, 5, 10);
+    pk.throttle = ramp(pk.throttle, Math.max(ph?.throttle || 0, ph?.reverse ? 1 : 0), 5, 10);   // Reverse held drives backwards
     pk.brake = ramp(pk.brake, ph?.brake || 0, 6, 10);
     const phoneVals = ph ? { steer: ph.steer, throttle: pk.throttle, brake: pk.brake, handbrake: 0, clutch: 0 } : null;
-    s.reverse = !!ph?.reverse;                              // the phone's Reverse switch
+    s.reverse = !!ph?.reverse;                              // the phone's Reverse button, held
     if (ph) {
       if (ph.camera) btn.camera = true;
       if (ph.reset) btn.reset = true;

@@ -158,8 +158,8 @@ export class Vehicle {
     if (this.input.hold) { throttle = 0; brake = 1; }
     else {
       if (a.autoGearbox) this._autoGearbox(dt, vFwd);
-      // pedals swap in reverse (brake to back up, gas to stop), unless reverse was chosen outright (the phone's
-      // Reverse switch): then gas drives backwards, and in a forward gear it brakes until the car has stopped
+      // pedals swap in reverse (brake to back up, gas to stop), unless reverse is asked for outright (the phone's
+      // Reverse button): then gas drives backwards, and in a forward gear it brakes until the car has stopped
       if (a.autoGearbox && this.input.reverse) { if (gb.gear !== -1) { brake = Math.max(brake, throttle); throttle = 0; } }
       else if (a.autoGearbox && gb.gear === -1) { throttle = this.input.brake; brake = this.input.throttle; }
     }

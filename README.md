@@ -67,8 +67,7 @@ headless race (`node tools/race-test.mjs 2 oval rascal mix` with alternating car
 Gamepads work too (same default mapping as the Vehicle Sim).
 **Phone controller**: **P** (or Esc > **Phone**) shows a QR code and a 4-digit code. Scan it with a phone to open
 `phone.html`. Hold the phone sideways in both hands like a steering wheel and turn it to steer, with GAS under the right
-thumb and BRAKE under the left, plus Camera, Reset and Menu. **Reverse** is a switch: on, GAS drives backwards (rolling
-forwards, it brakes to a stop first, then goes into R); tap it again to drive forwards. The phone page also shows the speed and gear.
+thumb and BRAKE under the left, plus Camera, Reset and Menu, and **Reverse** in place of a handbrake: hold it to back up. The phone page also shows the speed and gear.
 **Steering lock** sets how far you turn the phone for full lock (default 70°). Portrait orientation lock is best: the page
 turns its layout to suit. There's no game server: the game registers with the PeerJS cloud broker under the code and the
 phone connects to it directly over WebRTC (`src/input/PhoneLink.js`), so both need internet. The free PeerJS broker

@@ -37,9 +37,7 @@
     .btn.on { background: rgba(255,194,14,0.5); }
     #rev { flex: 1; min-height: 56px; flex-direction: column; background: rgba(255,255,255,0.08); border: 2px solid rgba(255,255,255,0.35); font-size: 24px; line-height: 1; }
     #rev small { font-size: 14px; opacity: 0.6; }
-    #rev.sel { background: #ffc20e; border-color: #ffc20e; color: #111; }
-    #rev.sel small { opacity: 0.8; }
-    body.reversing #gas { border-color: #ffc20e; background: linear-gradient(#4d3d08, #2f2504); }
+    #rev.on { background: #ffc20e; border-color: #ffc20e; color: #111; }
     #status { font-size: 15px; text-align: center; opacity: 0.75; min-height: 18px; }
     #status.bad { color: #ff7a6b; opacity: 1; }
     #status.good { color: #7be08a; }
@@ -63,10 +61,10 @@
       <div id="steerBar"><i id="steerFill"></i></div>
       <div class="row"><div class="btn" data-k="cam">Camera</div><div class="btn" data-k="rst">Reset</div></div>
       <div class="row"><div class="btn" data-k="menu">Menu</div><div class="btn" id="lockBtn" data-k="lock">Lock 70°</div></div>
-      <div class="row" style="flex:1"><div class="btn" id="rev" data-k="rev">REVERSE<small>tap to back up</small></div></div>
+      <div class="row" style="flex:1"><div class="btn" id="rev" data-k="rev">REVERSE<small>hold</small></div></div>
       <div id="status">Not connected</div>
     </div>
-    <div class="pedal" id="gas" data-k="gas"><span id="gasLabel">GAS</span><small id="gasHint">hold</small></div>
+    <div class="pedal" id="gas" data-k="gas">GAS<small>hold</small></div>
   </div>
 
   <div id="start">
@@ -138,27 +136,14 @@
       for (const t of e.touches) { const el = document.elementFromPoint(t.clientX, t.clientY)?.closest('[data-k]'); if (el) held.add(el.dataset.k); }
       document.querySelectorAll('[data-k]').forEach((el) => el.classList.toggle('on', held.has(el.dataset.k)));
       if (held.has('lock') && !touches.lock) { lockDeg = lockDeg >= 90 ? 45 : lockDeg + 15; showLock(); send({ t: 'lockSet', deg: lockDeg }); }
-      if (held.has('rev') && !touches.rev) setReverse(!reverse);
-      touches.lock = held.has('lock'); touches.rev = held.has('rev');
+      touches.lock = held.has('lock');
       send();
     }
     for (const ev of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) $('pad').addEventListener(ev, touches, { passive: false });
     // mouse, for trying it on a computer
-    $('pad').addEventListener('mousedown', (e) => { const el = e.target.closest('[data-k]'); if (!el) return; if (el.dataset.k === 'rev') { setReverse(!reverse); return; } held.add(el.dataset.k); el.classList.add('on'); send(); });
+    $('pad').addEventListener('mousedown', (e) => { const el = e.target.closest('[data-k]'); if (!el) return; held.add(el.dataset.k); el.classList.add('on'); send(); });
     addEventListener('mouseup', () => { held.clear(); document.querySelectorAll('.on').forEach((el) => el.classList.remove('on')); send(); });
     const showLock = () => { $('lockBtn').textContent = `Lock ${lockDeg}°`; };
-    // Reverse is a switch: on, GAS drives backwards (the game brakes to a stop first if you are rolling forwards)
-    let reverse = false;
-    function setReverse(on) {
-      reverse = on;
-      $('rev').classList.toggle('sel', on);
-      $('rev').querySelector('small').textContent = on ? 'on · tap for forwards' : 'tap to back up';
-      document.body.classList.toggle('reversing', on);
-      $('gasLabel').textContent = on ? 'BACK' : 'GAS';
-      $('gasHint').textContent = on ? 'reverse' : 'hold';
-      send();
-    }
-    setReverse(false);
 
     /* ------------------------------------------------------------ link */
     let lastSent = 0;
@@ -167,7 +152,7 @@
       try {
         if (m) { conn.send(m); return; }
         const now = performance.now(); if (now - lastSent < 12) return; lastSent = now;
-        conn.send({ t: 'c', s: +steer.toFixed(3), g: held.has('gas') ? 1 : 0, b: held.has('brake') ? 1 : 0, r: reverse ? 1 : 0, cam: held.has('cam') ? 1 : 0, rst: held.has('rst') ? 1 : 0, menu: held.has('menu') ? 1 : 0 });
+        conn.send({ t: 'c', s: +steer.toFixed(3), g: held.has('gas') ? 1 : 0, b: held.has('brake') ? 1 : 0, r: held.has('rev') ? 1 : 0, cam: held.has('cam') ? 1 : 0, rst: held.has('rst') ? 1 : 0, menu: held.has('menu') ? 1 : 0 });
       } catch { /* closing */ }
     }
     $('steerFill').style.width = '0';
