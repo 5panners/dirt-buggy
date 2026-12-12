@@ -107,8 +107,8 @@ The pictures (`assets/trees.png`, with their layout in `src/render/treeAtlas.js`
 
 The grandstand (`src/render/Crowd.js`) stands up and waves as cars come by, the cheer following them along the stand.
 On Red Clay Oval it is a full build (`src/render/Grandstand.js`): podium with sponsor boards, a stepped rake of red seats
-with the circuit's name in white, aisles with handrails, end screens and a cantilevered roof on steel trusses, filled
-with dressed, seated fans who stand to cheer. The other circuits keep the simple stand for now.
+with the circuit's name in white, aisles with handrails, end screens and a cantilevered roof on steel trusses, about
+half full of low-poly fans in everyday clothes, sat in the seats, who stand to cheer. The other circuits keep the simple stand for now.
 Win a race and the whole stand goes wild for 25 seconds, with flags, confetti, whistles and a roar.
 
 ## Engine sound

@@ -272,7 +272,7 @@ export class TrackView {
     this.stand = { x: sx, z: sz, dirx, dirz, len };
     const g = new THREE.Group();
     const concrete = new THREE.MeshStandardMaterial({ color: 0xb9b6ae, roughness: 0.9 });
-    if (w.map.id === 'oval') return this._realStand(g, len, sx, sz, dirx, dirz);
+    if (w.map.id === 'oval') { this.stand.len = len * 0.7; return this._realStand(g, len * 0.7, sx, sz, dirx, dirz); }
     const seats = [];
     for (let r = 0; r < 12; r++) {
       const step = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.5 + r * 0.5, len), concrete);
@@ -296,7 +296,7 @@ export class TrackView {
   _realStand(g, len, sx, sz, dirx, dirz) {
     const w = this.world, { seats, depth } = buildGrandstand(g, len, { noiseTexture, canvasTexture });
     this.stand.depth = depth;
-    this.crowd = new Crowd(g, this.stand, seats, { real: true });
+    this.crowd = new Crowd(g, this.stand, seats.map(([x, y, z]) => [x, y + 0.42, z]), { dressed: true });   // sat on the seat pans
     const yaw = Math.atan2(-dirz, dirx), zx = Math.sin(yaw), zz = Math.cos(yaw);
     const hA = w.heightAt(sx + zx * len / 2, sz + zz * len / 2, false), hB = w.heightAt(sx - zx * len / 2, sz - zz * len / 2, false);
     g.rotation.order = 'YXZ'; g.rotation.y = yaw; g.rotation.x = -Math.atan2(hA - hB, len);
