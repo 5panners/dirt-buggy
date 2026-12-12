@@ -13,6 +13,7 @@ node tools/lap-test.mjs gp         # or ardenne, corkscrew, pretzel, test: the s
 The opening screen shows a card per circuit: its outline (all drawn to the same scale), length, banking, surface,
 humps and your best valid lap there (`dirtBuggy.best.<id>`). Click one, or ← → and Enter, or d-pad / stick and A;
 the last one you picked is preselected. **Esc > Race > Change circuit** comes back to the cards.
+Picking a circuit drops you straight into a race: a full grid of 10 bots, each in a random car, then the lights.
 
 | Circuit | Length | Bends | Surface | Humps |
 | --- | --- | --- | --- | --- |

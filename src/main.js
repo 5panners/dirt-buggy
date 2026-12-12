@@ -109,7 +109,8 @@ class App {
       if (this.started) return;
       this.started = true; this.audio.start();
       document.getElementById('loading').remove();
-      this.hud.toast(this.dev.tweaked ? 'Developer tweaks loaded (Tab to see them)' : 'Esc: set up a race · H for controls', 3500);
+      if (this.dev.tweaked) this.hud.toast('Developer tweaks loaded (Tab to see them)', 3500);
+      this.startRace(true);                             // straight onto a full grid of random bots, lights and go
     };
     this.acc = 0; this.last = performance.now();
     renderer.setAnimationLoop(() => this.frame());
@@ -173,13 +174,17 @@ class App {
   set raceSettings(s) { try { localStorage.setItem('dirtBuggy.race', JSON.stringify(s)); } catch { /* ignore */ } }
 
   /** a race as set in the race panel (Esc; O starts one straight away): each bot in the car picked for its slot, you at the back of the grid, the lights, then laps to the flag */
-  startRace() {
+  startRace(full = false) {
     this.endRace(true);
-    const { bots, skill, laps, cars, failures, oil, fire, fireTime } = this.raceSettings;
+    let { bots, skill, laps, cars, failures, oil, fire, fireTime } = this.raceSettings;
+    if (full) {                                           // dropping in: a full grid, each bot in a random car (the panel's picks are left as they were)
+      bots = MAX_BOTS;
+      cars = this._dropCars ||= Array.from({ length: MAX_BOTS }, () => PRESETS[Math.floor(Math.random() * PRESETS.length)].id);
+    }
     const wait = awaitModels(cars.slice(0, bots).filter((id) => id !== 'same').map(vehicleById));
     if (wait && !this._waited) {                          // a bot's car is still downloading: start once it is here (or has failed)
       this.hud.toast('Loading the cars…', 3000);
-      if (!this._starting) this._starting = wait.then(() => { this._starting = null; this._waited = true; this.startRace(); this._waited = false; });
+      if (!this._starting) this._starting = wait.then(() => { this._starting = null; this._waited = true; this.startRace(full); this._waited = false; });
       return;
     }
     this.race = new Race(this.world, this.vehicle, {
